@@ -1,0 +1,101 @@
+.stage {
+  @apply relative h-svh min-h-160 overflow-clip;
+  background: linear-gradient(#1c66bd 45%, #eaf3fd 45%);
+
+  [data-night] & {
+    background: linear-gradient(#03061a 45%, #1c2b57 45%);
+  }
+}
+
+.pitch {
+  @apply text-snow pointer-events-none absolute inset-x-5 top-19 z-10 max-w-xl transition-opacity duration-300 lg:top-22 lg:left-8;
+
+  [data-focus] & {
+    @apply opacity-0;
+  }
+  a,
+  button {
+    @apply pointer-events-auto;
+  }
+  [data-focus] & :is(a, button) {
+    @apply invisible;
+  }
+}
+
+.headline {
+  @apply font-display text-[2.75rem] leading-[0.92] font-black tracking-tight text-balance sm:text-6xl lg:text-7xl;
+}
+
+.section {
+  @apply mx-auto grid max-w-6xl gap-x-16 gap-y-8 px-5 py-14 lg:grid-cols-2 lg:px-8 lg:py-20;
+
+  h2 {
+    @apply font-display text-4xl leading-none font-extrabold tracking-tight text-balance lg:text-5xl;
+  }
+  p {
+    @apply text-slate night:text-moon max-w-prose text-lg leading-relaxed text-pretty;
+  }
+  a {
+    @apply text-blue-run night:text-lamp font-semibold underline underline-offset-4;
+  }
+}
+
+.code {
+  @apply font-mono text-[0.8125rem] leading-relaxed wrap-break-word whitespace-pre-wrap;
+  tab-size: 2;
+
+  .at {
+    @apply text-red-run night:text-lamp font-semibold;
+  }
+  .prop {
+    @apply text-blue-run night:text-[#8fc0ff];
+  }
+  .note {
+    @apply text-slate night:text-moon;
+  }
+}
+
+.code--block {
+  @apply bg-ice/60 night:bg-dusk-up rounded-2xl p-5 lg:p-6;
+}
+
+.facts {
+  @apply w-full text-left tabular-nums;
+
+  th,
+  td {
+    @apply border-ink/15 night:border-dusk-line border-b py-3 pr-4 align-baseline;
+  }
+  td:last-child {
+    @apply pr-0 text-right font-semibold;
+  }
+}
+
+/* The last run ends in the village. */
+.valley {
+  @apply bg-dusk text-snow relative overflow-clip;
+
+  .section {
+    @apply relative min-h-[82svh] content-start;
+  }
+  p {
+    @apply text-snow;
+  }
+  a {
+    @apply text-lamp;
+  }
+  .button {
+    @apply bg-lamp text-dusk;
+  }
+  .code--block {
+    @apply bg-dusk-up/90;
+  }
+  .note {
+    @apply text-moon;
+  }
+}
+
+.valley__photo {
+  @apply absolute inset-0 size-full object-cover;
+  object-position: 32% 100%;
+}

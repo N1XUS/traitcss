@@ -1,0 +1,43 @@
+.sheet {
+  --sheet-height: 84svh;
+  @adopt surface;
+  @apply ease-settle duration-settle absolute inset-x-0 bottom-0 z-20 flex h-(--sheet-height) flex-col rounded-b-none lg:right-8 lg:left-auto lg:w-104;
+  @motion {
+    drag: y;
+    snap: 0 46% 82%;
+  }
+
+  @media (min-width: 64rem) {
+    --sheet-height: min(80svh, 46rem);
+  }
+}
+
+/* Pulled further than it goes, the sheet leaves the edge of the screen. This is what's below. */
+.sheet::after {
+  @apply ring-ink/10 night:ring-dusk-line absolute inset-x-0 top-full -mt-0.5 h-full bg-inherit ring-1;
+  /* Only the lines at the sides. */
+  clip-path: inset(0 -1px);
+  content: '';
+}
+
+.sheet__header {
+  @apply grid shrink-0 cursor-grab gap-4 px-5 pt-3 pb-4 active:cursor-grabbing;
+}
+
+.sheet__handle {
+  @apply bg-slate/40 night:bg-moon/40 mx-auto h-1.5 w-11 rounded-full;
+}
+
+.sheet__title {
+  @apply font-display text-3xl leading-none font-extrabold;
+}
+
+.sheet__list {
+  @apply grow overflow-y-auto px-2 pb-6;
+  scrollbar-width: thin;
+
+  /* The part below the screen: lets the last row scroll into view. */
+  [data-snap='1'] & {
+    padding-bottom: calc(var(--sheet-height) * 0.46 + 1.5rem);
+  }
+}

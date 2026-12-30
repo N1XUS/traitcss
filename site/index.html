@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>traitcss: shared styles and springs for Tailwind CSS</title>
+    <meta
+      name="description"
+      content="A plugin for Tailwind CSS v4. Components share styles through traits and move with real springs, all in CSS. Try it on a ski map."
+    />
+    <meta property="og:title" content="traitcss" />
+    <meta
+      property="og:description"
+      content="Shared styles and springs with momentum, all in CSS. Try it on a ski map."
+    />
+    <meta property="og:image" content="https://n1xus.github.io/traitcss/share.jpg" />
+    <meta property="og:url" content="https://n1xus.github.io/traitcss/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1c66bd" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/mountain-day.webp" type="image/webp" />
+    <link rel="stylesheet" href="./app.css" />
+    <script>
+      if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.night = ''
+    </script>
+  </head>
+  <body>
+    <main>
+      <div class="stage" id="stage">
+        <header class="absolute inset-x-5 top-4 z-10 flex items-center gap-2 lg:inset-x-8 lg:top-6">
+          <a
+            class="sky-button font-display mr-auto text-xl font-extrabold"
+            href="https://github.com/N1XUS/traitcss"
+            >traitcss</a
+          >
+          <button class="sky-button" type="button" id="overview" hidden>Overview</button>
+          <button class="sky-button" type="button" id="night">Night skiing</button>
+          <a class="sky-button max-sm:hidden" href="https://github.com/N1XUS/traitcss">GitHub</a>
+        </header>
+
+        <div class="pitch">
+          <h1 class="headline">Shared styles. Springs with momentum.</h1>
+          <p class="lg:text-ink night:text-snow mt-4 max-w-md text-lg leading-snug lg:text-xl">
+            traitcss is a plugin for Tailwind CSS v4. This ski map is made with it. Pick a run, then
+            another one before the camera arrives.
+          </p>
+        </div>
+
+        <div class="map" id="map">
+          <img class="map__photo" src="/mountain-day.webp" alt="" draggable="false" />
+          <img
+            class="map__photo map__photo--night"
+            src="/mountain-night.webp"
+            alt=""
+            draggable="false"
+          />
+          <svg class="map__lines" viewBox="0 0 1 0.68" aria-hidden="true" id="lines"></svg>
+          <div id="pins"></div>
+          <div class="skier" id="skier"></div>
+        </div>
+
+        <aside class="source" aria-live="polite" id="source"></aside>
+
+        <section
+          class="sheet"
+          id="sheet"
+          style="translate: 0 46%"
+          data-snap="1"
+          aria-labelledby="sheet-title"
+        >
+          <div class="sheet__header">
+            <div class="sheet__handle"></div>
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="sheet__title" id="sheet-title">Traitberg</h2>
+              <div class="flex gap-2">
+                <button class="button" type="button" id="open-plan">My day</button>
+                <button
+                  class="plan-row__button"
+                  type="button"
+                  id="toggle-sheet"
+                  aria-label="Show more or less of the list"
+                >
+                  <svg
+                    class="size-5"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m5 8 5-5 5 5M5 12l5 5 5-5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="button-group" role="group" aria-label="Filter and sort" id="levels">
+              <button class="level-button" type="button" aria-pressed="false" value="blue">
+                Blue
+              </button>
+              <button class="level-button" type="button" aria-pressed="false" value="red">
+                Red
+              </button>
+              <button class="level-button" type="button" aria-pressed="false" value="black">
+                Black
+              </button>
+              <button class="sort-button" type="button" popovertarget="sort" id="sort-button">
+                Shortest wait
+              </button>
+            </div>
+          </div>
+          <ul class="sheet__list" id="runs"></ul>
+        </section>
+      </div>
+
+      <section class="section">
+        <h2>You just used all of it</h2>
+        <div class="grid gap-5">
+          <p>
+            The map, the sheet and the list are ordinary HTML. What makes them move is these lines,
+            copied from the stylesheet of this page.
+          </p>
+          <p>
+            Without the plugin, an interrupted CSS transition loses its speed. Following a finger or
+            gliding to a new place needs a JavaScript library. Here both are properties.
+          </p>
+        </div>
+        <div class="grid min-w-0 gap-4 md:grid-cols-3 lg:col-span-2" id="motion-code"></div>
+      </section>
+
+      <section class="section">
+        <div class="grid min-w-0 content-start gap-4 lg:order-2" id="trait-code"></div>
+        <div class="grid content-start gap-5">
+          <h2>One surface, wherever you need it</h2>
+          <p>
+            The sheet, the sort menu, the dialog and the buttons in the sky look alike because they
+            adopt the same trait. Night skiing changes that one trait, and all of them follow.
+          </p>
+          <p>
+            The row of filters works the other way round. The group styles whatever says it can be
+            grouped, so the sort button joined without a change to the group.
+          </p>
+          <p>
+            <a href="https://github.com/N1XUS/traitcss/blob/main/docs/traits.md">How traits work</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="grid content-start gap-5">
+          <h2>Light enough for a phone</h2>
+          <p>
+            Traits, springs, enter and exit need no JavaScript at all. Momentum, dragging and layout
+            need one small import. Measured on an iPhone 16 Pro Max at 60 Hz.
+          </p>
+          <p>
+            <a href="https://github.com/N1XUS/traitcss/blob/main/docs/performance.md">All results</a
+            >,
+            <a href="https://github.com/N1XUS/traitcss#alternatives">how it compares</a>
+          </p>
+        </div>
+        <table class="facts text-lg">
+          <tbody>
+            <tr>
+              <th class="font-normal" scope="row">CSS only</th>
+              <td>0 kB</td>
+            </tr>
+            <tr>
+              <th class="font-normal" scope="row">Momentum and dragging</th>
+              <td>3.5 kB</td>
+            </tr>
+            <tr>
+              <th class="font-normal" scope="row">The same with layout</th>
+              <td>5 kB</td>
+            </tr>
+            <tr>
+              <th class="font-normal" scope="row">200 springs, interrupted</th>
+              <td>60 fps</td>
+            </tr>
+            <tr>
+              <th class="font-normal" scope="row">40 cards changing places</th>
+              <td>60 fps</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="valley">
+        <img class="valley__photo" src="/mountain-night.webp" alt="" loading="lazy" />
+        <section class="section">
+          <div class="grid content-start gap-5">
+            <h2>Add it to your project</h2>
+            <p>
+              It runs before Tailwind, in Vite or PostCSS, with any framework. This is version 0.1,
+              so the syntax can still change.
+            </p>
+            <div class="flex flex-wrap gap-3">
+              <button class="button" type="button" id="copy">Copy install command</button>
+            </div>
+            <p>
+              <a href="https://github.com/N1XUS/traitcss#get-started">Get started</a>,
+              <a href="https://www.npmjs.com/package/traitcss">npm</a>
+            </p>
+          </div>
+          <pre class="code code--block" id="setup"></pre>
+        </section>
+      </div>
+
+      <footer class="text-slate night:text-moon mx-auto max-w-6xl px-5 py-10 lg:px-8">
+        Traitberg doesn't exist, and nobody is waiting at its lifts. The mountain is computed:
+        lengths, drops and profiles are measured on it.
+        <a
+          class="underline underline-offset-4"
+          href="https://github.com/N1XUS/traitcss/tree/main/site"
+          >Source of this page</a
+        >
+      </footer>
+    </main>
+
+    <div class="menu" id="sort" popover role="menu" aria-label="Sort by">
+      <button
+        class="menu__option"
+        type="button"
+        role="menuitemradio"
+        aria-checked="true"
+        autofocus
+        value="wait"
+      >
+        Shortest wait
+      </button>
+      <button
+        class="menu__option"
+        type="button"
+        role="menuitemradio"
+        aria-checked="false"
+        value="length"
+      >
+        Longest run
+      </button>
+      <button
+        class="menu__option"
+        type="button"
+        role="menuitemradio"
+        aria-checked="false"
+        value="steepest"
+      >
+        Steepest first
+      </button>
+    </div>
+
+    <dialog class="dialog" id="plan" aria-labelledby="plan-title">
+      <h2 class="font-display text-3xl leading-none font-extrabold" id="plan-title">My day</h2>
+      <p class="text-slate night:text-moon mt-2" id="plan-total"></p>
+      <ol class="mt-3" id="plan-runs"></ol>
+      <form class="mt-5" method="dialog"><button class="button w-full">Close</button></form>
+    </dialog>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

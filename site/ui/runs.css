@@ -1,0 +1,99 @@
+.run {
+  @adopt gliding;
+  @apply hover:bg-ice/60 night:hover:bg-dusk-line/40 relative rounded-xl;
+
+  &[data-open] {
+    @apply bg-ice/80 night:bg-dusk-line/60;
+  }
+}
+
+.run__button {
+  @apply grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 px-3 py-2.5 text-left;
+}
+
+/* Their own `layout` keeps them from being stretched while the row grows. */
+.run__name {
+  @adopt gliding;
+  @apply w-fit text-lg leading-tight font-semibold;
+}
+
+.run__facts {
+  @adopt gliding;
+  @apply text-slate night:text-moon w-fit text-sm tabular-nums;
+}
+
+.run__wait {
+  @adopt gliding;
+  @apply w-fit text-right font-semibold tabular-nums;
+}
+
+.run__detail {
+  @adopt gliding;
+  @apply grid gap-3 px-3 pt-1 pb-3 duration-300;
+  @motion {
+    enter: opacity-0;
+  }
+
+  .run:not([data-open]) & {
+    @apply hidden;
+  }
+}
+
+/* Like the discs along European pistes: color is the level, number is the run. */
+.sign {
+  @apply font-display text-snow ring-snow grid size-7 place-items-center rounded-full text-base leading-none font-extrabold ring-2 tabular-nums;
+  background: var(--level);
+
+  .run & {
+    @adopt gliding;
+  }
+}
+
+[data-level='blue'] {
+  --level: var(--color-blue-run);
+}
+[data-level='red'] {
+  --level: var(--color-red-run);
+}
+[data-level='black'] {
+  --level: var(--color-black-run);
+}
+
+.profile {
+  @apply relative h-20;
+
+  svg {
+    @apply size-full overflow-visible;
+  }
+  .area {
+    @apply fill-ink/12 night:fill-snow/12;
+  }
+  .ridge {
+    @apply stroke-ink night:stroke-snow;
+    fill: none;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  input {
+    @apply absolute inset-0 size-full cursor-ew-resize touch-pan-y opacity-0;
+  }
+  &:has(:focus-visible) {
+    @apply outline-blue-run night:outline-lamp rounded-lg outline-3 outline-offset-2;
+  }
+}
+
+.profile__mark {
+  @apply bg-ink night:bg-snow pointer-events-none absolute inset-y-0 w-0.5;
+  left: var(--at);
+}
+
+.stats {
+  @apply grid grid-cols-3 gap-2;
+
+  dt {
+    @apply text-slate night:text-moon text-sm;
+  }
+  dd {
+    @apply font-display text-xl leading-tight font-bold tabular-nums;
+  }
+}

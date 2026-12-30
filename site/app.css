@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/sofia-sans';
+@import '@fontsource-variable/sofia-sans-condensed';
+@import './ui/traits.css';
+@import './ui/map.css';
+@import './ui/sheet.css';
+@import './ui/runs.css';
+@import './ui/controls.css';
+@import './ui/overlays.css';
+@import './ui/page.css';
+
+@custom-variant night (&:where([data-night], [data-night] *));
+
+@theme {
+  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-display: 'Sofia Sans Condensed Variable', 'Arial Narrow', sans-serif;
+
+  --color-ink: #10233f;
+  --color-slate: #4c6283;
+  --color-snow: #f4f9ff;
+  --color-ice: #d9e8f8;
+  --color-dusk: #0b1634;
+  --color-dusk-up: #152448;
+  --color-dusk-line: #2b3e6b;
+  --color-moon: #a9bbdc;
+  --color-lamp: #ffc861;
+
+  --color-blue-run: #1666cf;
+  --color-red-run: #d3202c;
+  --color-black-run: #14171d;
+}
+
+@layer base {
+  html {
+    @apply bg-snow text-ink night:bg-dusk night:text-snow font-sans antialiased;
+    scroll-behavior: smooth;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+  :focus-visible {
+    @apply outline-blue-run night:outline-lamp outline-3 outline-offset-2;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}

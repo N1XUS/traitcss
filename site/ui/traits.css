@@ -1,0 +1,49 @@
+@spring snappy {
+  duration: 320ms;
+  bounce: 0.2;
+}
+
+@spring settle {
+  duration: 480ms;
+  bounce: 0.16;
+}
+
+@spring fly {
+  duration: 1100ms;
+}
+
+@trait surface {
+  @apply bg-snow text-ink ring-ink/10 shadow-ink/25 rounded-2xl shadow-2xl ring-1;
+  @apply night:bg-dusk-up night:text-snow night:ring-dusk-line night:shadow-black/50;
+}
+
+@trait pressable {
+  @apply ease-snappy duration-snappy transition-transform active:scale-94;
+  @motion {
+    interrupt: carry;
+  }
+}
+
+@trait appearing {
+  @apply ease-snappy duration-snappy;
+  @motion {
+    enter: opacity-0 translate-y-3 scale-95;
+    exit: opacity-0 scale-97;
+  }
+}
+
+@trait gliding {
+  @motion {
+    layout: settle;
+  }
+}
+
+@trait selectable {
+  @state selected {
+    @apply bg-ink text-snow night:bg-lamp night:text-dusk;
+  }
+}
+
+/* No styles of its own: whoever adopts it fits into a button group. */
+@trait groupable {
+}

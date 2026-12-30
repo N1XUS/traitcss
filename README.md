@@ -6,6 +6,8 @@
 
 A plugin for Tailwind CSS v4, for Vite and PostCSS.
 
+**[Try it on a ski map](https://n1xus.github.io/traitcss/)**
+
 [![npm](https://img.shields.io/npm/v/traitcss)](https://www.npmjs.com/package/traitcss) [![license](https://img.shields.io/npm/l/traitcss)](./LICENSE)
 
 |           Springs that keep their speed           |        Sheets that follow the finger        |            Layouts that glide             |
@@ -189,6 +191,7 @@ Read more: [which rule wins](./docs/traits.md#precedence), [how the animation en
 
 - `npm test`, `npm run typecheck`, `npm run build`
 - Tests need Google Chrome, or `CHROME_PATH` set to another Chromium. Firefox tests are skipped without `npx playwright-core install firefox`.
+- `npm run site`: the ski map, on http://localhost:5183/traitcss/. Its mountain is made by `site/terrain/render.js`.
 - `npm run demo`: button group from the design proposal, on http://localhost:5178
 - `npm run demo:motion`: springs, dialog and popover, on http://localhost:5179
 - `npm run demo:stress`: heavy animations and morphs with frame rates, on http://localhost:5181. For a phone in the same network: `npm run demo:stress -- --host`

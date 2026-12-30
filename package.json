@@ -57,7 +57,9 @@
     "test": "vitest run",
     "demo": "npm run build && vite examples/button-group",
     "demo:motion": "npm run build && vite examples/motion",
-    "demo:stress": "npm run build && vite examples/stress"
+    "demo:stress": "npm run build && vite examples/stress",
+    "site": "npm run build && vite site",
+    "site:build": "npm run build && vite build site"
   },
   "dependencies": {
     "enhanced-resolve": "^5.27.3",
@@ -65,6 +67,8 @@
     "postcss-value-parser": "^4.2.0"
   },
   "devDependencies": {
+    "@fontsource-variable/sofia-sans": "^6.0.0",
+    "@fontsource-variable/sofia-sans-condensed": "^6.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",

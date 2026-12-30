@@ -107,6 +107,7 @@ button.onclick = () => snapTo(sheet, 1)
 
 - `drag`: `x` or `y`. Follows mouse, finger or pen.
 - `snap`: where it can stop, any length or percentage of its own size. Past the first and last one it gets harder to pull.
+- A sheet at the edge of the screen shows a gap there when it's pulled too far, or when its spring bounces. Fill it: `&::after { @apply absolute inset-x-0 top-full h-full bg-inherit content-['']; }`. A `<dialog>` needs `overflow-visible` for that.
 - On release: a flick goes to the next point, otherwise the nearest one. A spring takes over at the speed of the pointer: the one from `ease-<name>`, or 400 ms without bounce.
 - `motion-snap`: event once it has landed, `detail.index` counts from 0. Bubbles.
 - `snapTo(element, index)`: same without dragging. Always offer a button as well, not everybody can drag.

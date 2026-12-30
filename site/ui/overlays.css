@@ -1,0 +1,42 @@
+.menu {
+  @adopt surface, appearing;
+  @apply inset-auto m-0 w-52 origin-top-right p-1.5;
+}
+
+.menu__option {
+  @adopt selectable {
+    selected: &[aria-checked= 'true'];
+  }
+  @apply block h-11 w-full rounded-xl px-3 text-left font-semibold;
+}
+
+.dialog {
+  @adopt surface, appearing;
+  @apply m-auto w-[min(26rem,calc(100vw-2rem))] p-6;
+
+  &::backdrop {
+    @apply bg-ink/45;
+    @motion {
+      enter: opacity-0;
+    }
+  }
+  &:not([open])::backdrop {
+    @apply opacity-0;
+  }
+}
+
+.plan-row {
+  @adopt gliding;
+  @apply flex items-center gap-3 py-1.5;
+}
+
+.plan-row__button {
+  @adopt pressable;
+  @apply hover:bg-ice night:hover:bg-dusk-line grid size-10 place-items-center rounded-xl disabled:opacity-25;
+}
+
+/* Names the line of CSS behind whatever moved last. */
+.source {
+  @adopt surface;
+  @apply absolute bottom-8 left-8 z-10 hidden w-96 p-5 lg:block;
+}

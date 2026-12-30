@@ -1,0 +1,110 @@
+.map {
+  @apply ease-fly duration-fly absolute top-0 left-0 origin-top-left transition-transform;
+  width: var(--map-width);
+  aspect-ratio: 4000 / 2015;
+  translate: var(--map-x) var(--map-y);
+  scale: var(--map-zoom);
+  @motion {
+    interrupt: carry;
+  }
+}
+
+.map,
+.pin {
+  [data-still] & {
+    transition: none;
+  }
+}
+
+.map__photo {
+  @apply absolute inset-0 size-full transition-opacity duration-700 select-none;
+}
+
+.map__photo--night {
+  @apply night:opacity-100 opacity-0;
+}
+
+.map__lines {
+  @apply absolute inset-0 size-full overflow-visible;
+}
+
+.run-line {
+  @apply cursor-pointer transition-opacity duration-300;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  .casing {
+    @apply stroke-snow night:stroke-dusk/60;
+    stroke-width: 0.0043;
+  }
+  .color {
+    stroke: var(--level);
+    stroke-width: 0.0024;
+  }
+  .hit {
+    stroke: transparent;
+    stroke-width: 0.016;
+  }
+  .trace {
+    @apply stroke-lamp opacity-0;
+    stroke-width: 0.0015;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  [data-focus] & {
+    @apply opacity-30;
+  }
+  &[data-selected] {
+    @apply opacity-100;
+
+    .trace {
+      @apply opacity-100;
+      animation: trace 1.5s 0.55s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+    }
+  }
+  &[data-closed] {
+    @apply opacity-15;
+  }
+}
+
+@keyframes trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-line[data-selected] .trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+.cable {
+  @apply stroke-ink/70 night:stroke-moon/60;
+  fill: none;
+  stroke-width: 0.0007;
+}
+
+/* Signs stay the same size, however close the camera is. */
+.pin {
+  @apply ease-fly duration-fly absolute -mt-3.5 -ml-3.5 grid size-7 place-items-center transition-transform;
+  scale: calc(1 / var(--map-zoom));
+  @motion {
+    interrupt: carry;
+  }
+
+  &[data-closed] {
+    @apply opacity-35;
+  }
+}
+
+.skier {
+  @apply bg-lamp ring-ink pointer-events-none absolute -mt-2 -ml-2 size-4 rounded-full opacity-0 ring-3 transition-opacity;
+  scale: calc(1 / var(--map-zoom));
+
+  &[data-visible] {
+    @apply opacity-100;
+  }
+}
