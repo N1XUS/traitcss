@@ -203,6 +203,18 @@ function render() {
   $('#open-plan').textContent = state.plan.length ? `My day (${state.plan.length})` : 'My day'
 }
 
+/** Scrolls the open run back into view, wherever it is in the list now. */
+function reveal() {
+  const row = rows.get(state.selected)
+  if (!row?.isConnected) return
+  const top = row.offsetTop - list.offsetTop
+  // The padding is as high as the part of the list below the screen.
+  const visible = list.clientHeight - parseFloat(getComputedStyle(list).paddingBottom)
+  const isAbove = top < list.scrollTop
+  const isBelow = top + row.offsetHeight > list.scrollTop + visible
+  if (isAbove || isBelow) list.scrollTo({ top: top - 8, behavior: 'smooth' })
+}
+
 function select(id) {
   state.selected = id
   $('#skier').removeAttribute('data-visible')
@@ -212,13 +224,7 @@ function select(id) {
   if (!id) return
   // Next to the map there is room for all of the list, on a phone the map needs it.
   moveSheet(isWide.matches ? 0 : 1)
-  const row = rows.get(id)
-  if (row.isConnected) {
-    const top = row.offsetTop - list.offsetTop
-    const isAbove = top < list.scrollTop
-    const isBelow = top + row.offsetHeight > list.scrollTop + list.clientHeight
-    if (isAbove || isBelow) list.scrollTo({ top: top - 8, behavior: 'smooth' })
-  }
+  reveal()
 }
 
 list.addEventListener('click', ({ target }) => {
@@ -257,6 +263,7 @@ $('#levels').addEventListener('click', ({ target }) => {
   if (isOn) state.levels.add(target.value)
   target.setAttribute('aria-pressed', isOn)
   layout(render)
+  reveal()
   showSource('group')
 })
 
@@ -285,6 +292,7 @@ menu.addEventListener('click', ({ target }) => {
   $('#sort-button').textContent = target.textContent
   menu.hidePopover()
   layout(render)
+  reveal()
   showSource('glide')
 })
 
@@ -321,6 +329,7 @@ function setNight(night) {
 $('#night').onclick = () => {
   setNight(!state.night)
   layout(render)
+  reveal()
   showSource('surface')
 }
 
