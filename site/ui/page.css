@@ -10,6 +10,14 @@
 .pitch {
   @apply text-snow pointer-events-none absolute inset-x-5 top-19 z-10 max-w-xl transition-opacity duration-300 lg:top-22 lg:left-8;
 
+  /* More sky behind the text. The mountain is as bright as the letters. */
+  &::before {
+    @apply absolute -top-72 -right-32 -bottom-28 -left-80 -z-10 content-[''] max-lg:hidden;
+    background: radial-gradient(closest-side, #1c66bd 65%, transparent);
+  }
+  [data-night] &::before {
+    @apply hidden;
+  }
   [data-focus] & {
     @apply opacity-0;
   }
