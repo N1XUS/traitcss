@@ -1,74 +1,19 @@
+<div align="center">
+
 # traitcss
 
-Traits, slots, states, connections and spring motion for component CSS. Runs in front of stock Tailwind CSS v4.
+**Share styles between components. Animate them with real springs. All in CSS.**
 
-- Share styles between components without repeating them, and without wrapper classes in HTML.
-- Springs, enter and exit, drag and layout animations, written in CSS.
-- Not a fork. A Vite and PostCSS plugin, also works without Tailwind.
-- CSS only, except for `interrupt: carry`, `drag` and `layout`. Those need a runtime of 3.5–5 kB gzip.
+A plugin for Tailwind CSS v4, for Vite and PostCSS.
 
-```css
-@trait surface {
-  @apply rounded-xl border border-neutral-200 bg-white;
-}
+[![npm](https://img.shields.io/npm/v/traitcss)](https://www.npmjs.com/package/traitcss) [![license](https://img.shields.io/npm/l/traitcss)](./LICENSE)
 
-.card {
-  @adopt surface;
-}
+|           Springs that keep their speed           |        Sheets that follow the finger        |            Layouts that glide             |
+| :-----------------------------------------------: | :-----------------------------------------: | :---------------------------------------: |
+| ![Interrupted springs](./docs/images/springs.gif) | ![Dragging a sheet](./docs/images/drag.gif) | ![Cards moving](./docs/images/layout.gif) |
+|                `interrupt: carry;`                |           `drag: y; snap: 0 60%;`           |             `layout: snappy;`             |
 
-.modal {
-  @adopt surface;
-  @apply fixed;
-}
-```
-
-- Output: `:where(.card, .modal) { … }` once, in `@layer traits`.
-
-## Install
-
-```sh
-npm install -D traitcss
-```
-
-- Vite, any plugin order:
-
-```js
-// vite.config.js
-import tailwindcss from '@tailwindcss/vite'
-import traitcss from 'traitcss/vite'
-
-export default { plugins: [traitcss(), tailwindcss()] }
-```
-
-- PostCSS, before Tailwind:
-
-```js
-// postcss.config.js
-import tailwindcss from '@tailwindcss/postcss'
-import traitcss from 'traitcss'
-
-export default { plugins: [traitcss(), tailwindcss()] }
-```
-
-- Only for `interrupt`, `drag` and `layout`, once per page:
-
-```js
-import 'traitcss/motion'
-```
-
-## What it adds
-
-| Syntax             | What it does                                                     | Docs                                                    |
-| ------------------ | ---------------------------------------------------------------- | ------------------------------------------------------- |
-| `@trait`, `@adopt` | Styles that several components share                             | [Traits](./docs/traits.md#trait-adopt)                  |
-| `@slot`            | Styles for parts of a component, each one names its own elements | [Slots](./docs/traits.md#slot)                          |
-| `@state`           | Styles for a state, each component says when it applies          | [States](./docs/traits.md#state)                        |
-| `@connect`         | Styles for children that adopt a trait                           | [Connections](./docs/traits.md#connect)                 |
-| `@spring`          | A named spring as `ease-*` and `duration-*` utilities            | [Springs](./docs/motion.md#spring)                      |
-| `enter`, `exit`    | Animates dialogs and popovers in and out                         | [Enter and exit](./docs/motion.md#motion-1)             |
-| `interrupt: carry` | An interrupted spring keeps its speed                            | [Interrupted springs](./docs/motion.md#interrupt-carry) |
-| `drag`, `snap`     | Follows the finger, then springs to a snap point                 | [Drag and snap](./docs/motion.md#drag-snap)             |
-| `layout`           | Glides to a new place when the layout changes                    | [Layout](./docs/motion.md#layout)                       |
+</div>
 
 ```css
 @spring snappy {
@@ -76,7 +21,18 @@ import 'traitcss/motion'
   bounce: 0.2;
 }
 
+/* Write it once. */
+@trait surface {
+  @apply rounded-xl border border-neutral-200 bg-white;
+}
+
+/* Any component can have it. */
+.card {
+  @adopt surface;
+}
+
 .sheet {
+  @adopt surface;
   @apply ease-snappy duration-snappy;
   @motion {
     drag: y;
@@ -87,16 +43,147 @@ import 'traitcss/motion'
 }
 ```
 
-- With reduced motion, only fades are left.
-- [Which rule wins, and how files work together](./docs/traits.md#precedence)
-- [Frame rates on a real iPhone](./docs/performance.md)
-- [How the animation engine works](./docs/animation-design.md)
+## Why
+
+Two things are still hard in component CSS:
+
+**1. Components have things in common, but no way to say so.** A button group has to know every kind of button. Each new one means another edit to the group:
+
+```css
+/* Before: the group lists everyone. */
+.button-group > :is(.button, .icon-button, .toggle-button, .split-button) {
+  @apply rounded-none first:rounded-s-lg last:rounded-e-lg;
+}
+```
+
+```css
+/* After: the group names an ability, buttons sign up for it. */
+@trait groupable {
+}
+
+.button-group {
+  @connect groupable {
+    @apply rounded-none first:rounded-s-lg last:rounded-e-lg;
+  }
+}
+
+.split-button {
+  @adopt groupable;
+}
+```
+
+**2. Good motion means leaving CSS.** An interrupted CSS transition loses its speed, and CSS can't follow a finger or animate a new layout. The usual way out is a JavaScript library, with the animation far from the styles it belongs to. Here it's one line in the same rule, and a trait can share it like any other style.
+
+## What you get
+
+- **One place per decision.** Change `surface` once, every component that adopts it follows.
+- **Components stay independent.** A new one joins in its own file. Nobody else's CSS changes.
+- **Clean HTML.** No wrapper elements, no extra classes.
+- **Easy to override.** Traits have zero specificity and their own layer, so a component's own styles win.
+- **Little JavaScript.** None for traits, springs, enter and exit. 3.5 kB for interrupted springs and drag, 5 kB with layout.
+- **Smooth on a phone.** 200 interrupted springs or 40 gliding cards at 60 fps on an iPhone 16 Pro Max. [All results](./docs/performance.md), the weak spots too.
+- **Reduced motion is built in.** Movement goes, fades stay.
+- **Any framework.** It's CSS plus one import, so all it needs is Vite or PostCSS.
+
+## Get started
+
+```sh
+npm install -D traitcss
+```
+
+**Vite**
+
+```js
+// vite.config.js
+import tailwindcss from '@tailwindcss/vite'
+import traitcss from 'traitcss/vite'
+
+export default { plugins: [traitcss(), tailwindcss()] }
+```
+
+**PostCSS**
+
+```js
+// postcss.config.js
+import tailwindcss from '@tailwindcss/postcss'
+import traitcss from 'traitcss'
+
+export default { plugins: [traitcss(), tailwindcss()] }
+```
+
+**A button with a spring**
+
+```css
+@import 'tailwindcss';
+
+@spring snappy {
+  duration: 300ms;
+  bounce: 0.2;
+}
+
+.button {
+  @apply transition-transform ease-snappy duration-snappy active:scale-95;
+  @motion {
+    interrupt: carry;
+  }
+}
+```
+
+```js
+// Once per page, only for `interrupt`, `drag` and `layout`.
+import 'traitcss/motion'
+```
+
+## Features
+
+| Syntax                                                 | What it does                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------- |
+| [`@trait`, `@adopt`](./docs/traits.md#trait-adopt)     | Styles that several components share                             |
+| [`@slot`](./docs/traits.md#slot)                       | Styles for parts of a component, each one names its own elements |
+| [`@state`](./docs/traits.md#state)                     | Styles for a state, each component says when it applies          |
+| [`@connect`](./docs/traits.md#connect)                 | A parent styles children that adopt a trait                      |
+| [`@spring`](./docs/motion.md#spring)                   | A named spring as `ease-*` and `duration-*` utilities            |
+| [`enter`, `exit`](./docs/motion.md#motion-1)           | Dialogs and popovers animate in and out                          |
+| [`interrupt: carry`](./docs/motion.md#interrupt-carry) | An interrupted spring keeps its speed                            |
+| [`drag`, `snap`](./docs/motion.md#drag-snap)           | Follows the finger, then springs to a snap point                 |
+| [`layout`](./docs/motion.md#layout)                    | Glides to a new place when the layout changes                    |
+
+Read more: [which rule wins](./docs/traits.md#precedence), [how the animation engine works](./docs/animation-design.md).
+
+## Alternatives
+
+**For sharing styles**
+
+| Instead                                      | Good for                                       | What traits add                                                                  |
+| -------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| Utilities in HTML, plus a `<Card>` component | Most apps. Start here                          | Sharing between _different_ components, without a common parent component        |
+| `@apply`, `@utility`                         | Reusing a few declarations                     | Parts, states and parent-child relations. Shared rules appear once in the output |
+| Sass mixins                                  | Projects that use Sass already                 | The same, and it works with Tailwind utilities                                   |
+| Native `@mixin`                              | The future. Today only behind a flag in Chrome | Works in current browsers                                                        |
+
+**For motion**
+
+| Instead                                                                                  | Size          | Good for                                                                             | Why this one                                      |
+| ---------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| CSS transitions                                                                          | 0&nbsp;kB     | Hover, fades, anything that isn't interrupted                                        | Keeps speed, drags, animates layout               |
+| [View transitions](https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API) | 0&nbsp;kB     | Changing between pages or whole views                                                | Animates the live elements, not a picture of them |
+| [Motion](https://motion.dev)                                                             | 35&nbsp;kB    | Shared element transitions, gestures and sequences in React, Vue or plain JavaScript | Smaller, and motion stays in CSS                  |
+| [GSAP](https://gsap.com)                                                                 | 46&nbsp;kB    | Timelines, scroll stories, SVG, text effects                                         | Smaller, and motion stays in CSS                  |
+| **traitcss**                                                                             | **5&nbsp;kB** | Springs, sheets, dialogs and lists in component CSS                                  |                                                   |
+
+- Sizes: gzip, measured with Vite 8 in December 2026. Motion 15.0 is the `motion` component for React, without React. Its `LazyMotion` loads less at first. GSAP 3.15 is with Flip and Draggable.
+
+**Better not use traitcss if**
+
+- you need timelines, scroll effects, or shared element transitions between pages.
+- you style everything with utilities in HTML and are happy with it.
+- you need an API that never changes. This is version 0.1.
 
 ## Browsers
 
-- Tailwind CSS v4 needs Safari 16.4, Chrome 111, Firefox 128.
-- Springs need Safari 17.2, Chrome 113. Older ones use `ease`.
-- `enter` needs Safari 17.5, Chrome 117, Firefox 129. Older ones show the element at once.
+- Everything Tailwind CSS v4 supports: Safari 16.4, Chrome 111, Firefox 128.
+- Springs need Safari 17.2 or Chrome 113, `enter` needs Safari 17.5, Chrome 117 or Firefox 129. Older ones get a normal easing, or show the element at once.
+- Automated tests run in Chrome and Firefox. Safari is checked by hand, mostly on an iPhone.
 
 ## Development
 
