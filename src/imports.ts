@@ -53,10 +53,23 @@ const resolver = EnhancedResolve.ResolverFactory.createResolver({
   preferRelative: true,
 })
 
-export const defaultResolve: Resolve = async (id, base) => {
+const defaultResolve: Resolve = async (id, base) => {
   return new Promise((resolve) => {
     resolver.resolve({}, base, id, {}, (error, result) => resolve(error ? null : result || null))
   })
+}
+
+// Packages can resolve to a script, e.g. when a bundler picks their main file.
+function isStylesheet(file: string | null | undefined): file is string {
+  return Boolean(file && /\.(css|pcss|postcss)$/.test(file))
+}
+
+export async function resolveStylesheet(id: string, base: string, customResolve?: Resolve) {
+  let custom = await customResolve?.(id, base)
+  if (isStylesheet(custom)) return path.normalize(custom)
+
+  let file = await defaultResolve(id, base)
+  return isStylesheet(file) ? file : null
 }
 
 /**
@@ -77,16 +90,7 @@ export async function loadImports(
   let cycles: AtRule[] = []
   let referenceNodes: { node: AtRule; dir: string }[] = []
 
-  // Packages can resolve to a script, e.g. when a bundler picks their main file.
-  let isStylesheet = (file: string | null | undefined) => file && /\.(css|pcss|postcss)$/.test(file)
-
-  async function resolve(id: string, base: string) {
-    let custom = await customResolve?.(id, base)
-    if (isStylesheet(custom)) return path.normalize(custom!)
-
-    let file = await defaultResolve(id, base)
-    return isStylesheet(file) ? file : null
-  }
+  let resolve = (id: string, base: string) => resolveStylesheet(id, base, customResolve)
 
   async function load(sheetRoot: Root, file: string, stack: string[]): Promise<Sheet> {
     let dir = path.dirname(file)

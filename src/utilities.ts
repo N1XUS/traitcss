@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import postcss, { type ChildNode, type Root } from 'postcss'
-import { defaultResolve, type Resolve } from './imports.js'
+import { resolveStylesheet, type Resolve } from './imports.js'
 import { ancestors } from './nodes.js'
 import { nestUnderClass } from './selectors.js'
 
@@ -29,7 +29,7 @@ export function candidatesOf(params: string): string[] {
 export async function readUtilities(
   roots: Root[],
   candidates: Set<string>,
-  resolve: Resolve = async () => null,
+  resolve?: Resolve,
 ): Promise<Utilities> {
   let utilities: Utilities = { styles: new Map(), internal: new Set() }
   if (candidates.size === 0) return utilities
@@ -49,7 +49,7 @@ export async function readUtilities(
     let compiler = await compile(setup.toString(), {
       base: path.dirname(file),
       async loadStylesheet(id, base) {
-        let found = (await resolve(id, base)) ?? (await defaultResolve(id, base))
+        let found = await resolveStylesheet(id, base, resolve)
         if (!found) throw new Error(`Can't resolve \`${id}\``)
         let content = await fs.promises.readFile(found, 'utf8')
         return { path: found, base: path.dirname(found), content }

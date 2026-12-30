@@ -132,3 +132,30 @@ test('connects marked elements across CSS modules', async () => {
     /\._group_\w+>:where\(\[data-trait~=["']?groupable["']?\]\)\{border-radius:0\}/,
   )
 })
+
+// Vite resolves `tailwindcss` to a script, and not to its stylesheet.
+test('warns about conflicting utilities when Tailwind CSS is a package', async () => {
+  let dir = project(
+    {
+      'main.js': `import './app.css'`,
+      'app.css': `
+        @import 'tailwindcss' source(none);
+        @trait a { @apply rounded-xl; }
+        @trait b { @apply rounded-none; }
+        .x { @adopt a, b; }`,
+    },
+    path.join(root, 'node_modules'),
+  )
+  let warnings: string[] = []
+  await build({
+    ...config(dir, [traitcss(), tailwind()]),
+    build: {
+      write: false,
+      rollupOptions: {
+        input: path.join(dir, 'main.js'),
+        onwarn: (warning) => warnings.push(warning.message),
+      },
+    },
+  })
+  expect(warnings.join()).toContain('`a` applies `rounded-xl`')
+})
