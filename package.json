@@ -1,6 +1,6 @@
 {
   "name": "traitcss",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Traits, slots, states, connections and motion for component CSS. Runs in front of Tailwind CSS.",
   "keywords": [
     "tailwindcss",
