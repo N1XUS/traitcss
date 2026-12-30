@@ -2,7 +2,8 @@ import type { Root } from 'postcss'
 import { loadImports, type Resolve } from './imports.js'
 import { expandMotion, expandSprings } from './motion.js'
 import type { Warn } from './nodes.js'
-import { expandTraits } from './traits.js'
+import { collectCandidates, expandTraits } from './traits.js'
+import { readUtilities } from './utilities.js'
 
 export interface TransformOptions {
   resolve?: Resolve
@@ -22,6 +23,10 @@ export async function transform(root: Root, options: TransformOptions): Promise<
 
   for (let reference of loaded.references) expandMotion(reference, springs, null)
   expandMotion(root, springs, options.onWarning)
-  expandTraits(root, loaded, options.onWarning)
+
+  let roots = [...loaded.references, root]
+  let candidates = collectCandidates([...roots, ...loaded.unlayered])
+  let utilities = await readUtilities(roots, candidates, options.resolve)
+  expandTraits(root, loaded, utilities, options.onWarning)
   return true
 }

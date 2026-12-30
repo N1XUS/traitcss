@@ -152,3 +152,103 @@ describe('stock Tailwind CSS', () => {
     expect(await run()).toContain('var(--radius-sm)')
   })
 })
+
+describe('warnings about `@apply`', () => {
+  let warnings = async (css: string, files: Files = {}) =>
+    (await build({ 'app.css': `${TAILWIND} ${css}`, ...files })).warnings
+
+  test('two traits with different utilities for the same property', async () => {
+    let found = await warnings(`
+      @trait surface { @apply rounded-xl bg-white; }
+      @trait flat { @apply rounded-none bg-white; }
+      .x { @adopt surface, flat; }
+    `)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/`surface` applies `rounded-xl` \(app\.css:2\)/)
+    expect(found[0]).toMatch(/`flat` applies `rounded-none` \(app\.css:3\)/)
+    expect(found[0]).toContain('`flat` wins')
+    expect(found[0]).toContain('Set `border-radius` on the component')
+  })
+
+  test.each([
+    ['shadows', 'shadow-xl', 'shadow-none', 'box-shadow'],
+    ['several properties at once', 'size-4', 'size-6', 'width'],
+    ['the same variant', 'hover:bg-white', 'hover:bg-black', 'background-color'],
+    ['important', 'rounded-xl!', 'rounded-none', 'border-radius'],
+    ['a utility of the project', 'rounded-card', 'rounded-xl', 'border-radius'],
+    ['a spring', 'ease-soft', 'ease-in', 'transition-timing-function'],
+  ])('%s', async (_, a, b, prop) => {
+    let found = await warnings(`
+      @theme { --radius-card: 20px; }
+      @spring soft { duration: 300ms; }
+      @trait a { @apply ${a}; } @trait b { @apply ${b}; } .x { @adopt a, b; }
+    `)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain(`\`${prop}\``)
+    expect(found[0]).toContain(a.endsWith('!') ? '`a` wins' : '`b` wins')
+  })
+
+  test('a utility against a declaration', async () => {
+    let found = await warnings(
+      '@trait a { @apply rounded-xl; } @trait b { border-radius: 0; } .x { @adopt a, b; }',
+    )
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain('`b` sets `border-radius: 0`')
+  })
+
+  test.each([
+    ['the component applies its own', 'rounded-xl', 'rounded-none', '@apply rounded-lg;'],
+    ['the component declares its own', 'rounded-xl', 'rounded-none', 'border-radius: 1px;'],
+    ['the component has its own shadow', 'shadow-xl', 'shadow-md', 'box-shadow: none;'],
+    ['the component has the same variant', 'hover:p-1', 'hover:p-2', '@apply hover:p-3;'],
+    ['the variants differ', 'hover:bg-white', 'focus:bg-black', ''],
+    [
+      'only one of them sets the easing',
+      'transition-transform ease-in',
+      'transition-transform',
+      '',
+    ],
+    ['only one of them sets the style', 'border border-dashed', 'border', ''],
+    ['a utility is unknown', 'rounded-xl', 'does-not-exist', ''],
+  ])('stays quiet when %s', async (_, a, b, own) => {
+    let css = `@trait a { @apply ${a}; } @trait b { @apply ${b}; } .x { @adopt a, b; ${own} }`
+    expect(await warnings(css)).toEqual([])
+  })
+
+  test('knows a prefix, and a theme that is only imported', async () => {
+    let css = `
+      @import './theme.css';
+      @trait a { @apply tw:rounded-card; } @trait b { @apply tw:rounded-xl; } .x { @adopt a, b; }`
+    let { warnings } = await build({
+      'app.css': `${TAILWIND.replace(';', ' prefix(tw);')} ${css}`,
+      'theme.css': '@theme { --radius-card: 20px; }',
+    })
+    expect(warnings).toHaveLength(1)
+  })
+
+  test('a theme that is only referenced', async () => {
+    let css = `@reference './app.css'; @trait b { @apply rounded-none; } .x { @adopt a, b; }`
+    let dir = project({ 'app.css': `${TAILWIND} @trait a { @apply rounded-xl; }`, 'x.css': css })
+    let from = path.join(dir, 'x.css')
+    let result = await postcss([traitcss()]).process(css, { from })
+    expect(result.warnings()).toHaveLength(1)
+  })
+
+  test('survives a project that Tailwind CSS rejects', async () => {
+    let css = '@trait a { @apply p-1; } @trait b { @apply p-2; } .x { @adopt a, b; }'
+    expect((await build(`@import 'missing'; @theme { nope: 1; } ${css}`)).warnings).toEqual([])
+  })
+
+  test('element styles that beat an applied utility', async () => {
+    let button = '@trait t {} .button { @adopt t; @apply rounded-lg bg-teal-500; }'
+    let found = await warnings(`button { border-radius: 0; background: #fff; } ${button}`)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain('`border-radius`, `background`')
+    expect(await warnings(`button { @apply rounded-none; } ${button}`)).toHaveLength(1)
+    expect(await warnings(`button { @apply uppercase; } ${button}`)).toEqual([])
+  })
+
+  test('Preflight is no reason to warn', async () => {
+    expect(await warnings('@trait t {} .button { @adopt t; @apply rounded-lg; }')).toEqual([])
+  })
+})

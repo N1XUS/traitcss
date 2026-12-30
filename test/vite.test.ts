@@ -112,3 +112,23 @@ test('only touches CSS, including Vue style blocks', async () => {
     expect(result.code).not.toContain('@trait')
   }
 })
+
+test('connects marked elements across CSS modules', async () => {
+  let css = await bundle(
+    {
+      'main.js': `
+        import group from './group.module.css'
+        import button from './button.module.css'
+        console.log(group, button)`,
+      'traits.css': '@trait groupable {}',
+      'group.module.css': `
+        @reference './traits.css';
+        .group { @connect groupable marked { border-radius: 0; } }`,
+      'button.module.css': '.button { border-radius: 8px; }',
+    },
+    [traitcss(), tailwind()],
+  )
+  expect(css).toMatch(
+    /\._group_\w+>:where\(\[data-trait~=["']?groupable["']?\]\)\{border-radius:0\}/,
+  )
+})

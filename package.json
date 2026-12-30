@@ -83,9 +83,13 @@
   },
   "peerDependencies": {
     "postcss": "^8.4.0",
+    "tailwindcss": ">=4",
     "vite": ">=5"
   },
   "peerDependenciesMeta": {
+    "tailwindcss": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }

@@ -243,7 +243,7 @@ describe('@state', () => {
       ${selectable}
       @trait titled { @slot title { color: red; } }
       .a {
-        @adopt selectable { selected: &[open], .a--on; disabled: '&:disabled:not(.b)'; }
+        @adopt selectable { selected: &[open], &.a--on; disabled: '&:disabled:not(.b)'; }
         @adopt titled { title: & > .title, > h2; }
       }`
     let formatted = await prettier.format(input, { parser: 'css' })
@@ -257,6 +257,113 @@ describe('@state', () => {
         `${selectable} .a { @adopt selectable { selected: [aria-selected]; disabled: none; } }`,
       ),
     ).rejects.toThrow(/`&\[aria-selected\]`/)
+  })
+
+  test.each([
+    ['.is-active', /match every `\.is-active` on the page.*`&\.is-active`/],
+    ['.a--on', /`&\.a--on`/],
+    ['.dark .a', /`\.theme-dark &`/],
+    ['&.ok, .is-active', /`&\.is-active`/],
+  ])('rejects the state `%s`, which is not tied to the component', async (selector, message) => {
+    let rule = `.a { @adopt selectable { selected: ${selector}; disabled: none; } }`
+    await expect(build(`${selectable} ${rule}`)).rejects.toThrow(message)
+  })
+
+  test('accepts a state that depends on an ancestor', async () => {
+    let rule = '.a { @adopt selectable { selected: .dark &; disabled: > .x; } }'
+    let { css } = await build(`${selectable} ${rule}`)
+    expect(css).toContain(':where(.dark .a)')
+    expect(css).toContain(':where(.a > .x)')
+  })
+})
+
+describe('traits that adopt traits', () => {
+  test('gives both to the component, and shares the rules', async () => {
+    let output = await expand(`
+      @trait surface { color: red; }
+      @trait panel { @adopt surface; padding: 1px; }
+      .card { @adopt surface; }
+      .dialog { @adopt panel; }
+    `)
+    expect(output).toEqual(
+      normalize(`
+        ${ORDER}
+        @layer traits {
+          :where(.card, .dialog) { color: red; }
+          :where(.dialog) { padding: 1px; }
+        }
+      `),
+    )
+  })
+
+  test('the adopting trait wins, also when it is defined first', async () => {
+    let { css, warnings } = await build(`
+      @trait b { @adopt a; color: blue; &:hover { color: navy; } }
+      @trait a { color: red; &:hover { color: maroon; } }
+      .x { @adopt b; }
+    `)
+    expect(css.indexOf('red')).toBeLessThan(css.indexOf('blue'))
+    expect(warnings).toEqual([])
+  })
+
+  test('decides between the traits it adopts', async () => {
+    let traits = '@trait a { color: red; } @trait b { color: blue; }'
+    let quiet = await build(`${traits} @trait c { @adopt a, b; color: green; } .x { @adopt c; }`)
+    expect(quiet.warnings).toEqual([])
+    let loud = await build(`${traits} @trait c { @adopt a, b; } .x { @adopt c; }`)
+    expect(loud.warnings).toHaveLength(1)
+  })
+
+  test('keeps conditions, nested selectors and slots', async () => {
+    let output = await expand(`
+      @trait a { color: red; }
+      @trait b {
+        &:hover { @adopt a; }
+        @media print { @adopt a; }
+        @slot title { @adopt a; }
+      }
+      .x { @adopt b { title: .x__title; } }
+      .y { @adopt b { title: none; } }
+    `)
+    expect(output).toEqual(
+      normalize(`
+        ${ORDER}
+        @layer traits {
+          :where(.x:hover, .x__title, .y:hover) { color: red; }
+          :where(.x, .y) { @media print { color: red; } }
+        }
+      `),
+    )
+  })
+
+  test('binds slots and states of the adopted trait', async () => {
+    let { css } = await build(`
+      @trait selectable { @state on { color: red; } }
+      @trait tab { @adopt selectable { on: &[aria-selected='true']; } }
+      .tab { @adopt tab; }
+    `)
+    expect(css).toContain(":where(.tab[aria-selected='true'])")
+  })
+
+  test('joins connections through any number of traits', async () => {
+    let { css } = await build(`
+      @trait groupable {}
+      @trait control { @adopt groupable; }
+      @trait button { @adopt control; }
+      .group { @connect groupable { border-radius: 0; } }
+      .button { @adopt button; }
+    `)
+    expect(css).toContain('.group > :where(.button)')
+  })
+
+  test('accepts the same file twice', async () => {
+    let { css } = await build({
+      'app.css': "@import './b.css'; @import './c.css'; .x { @adopt b, c; }",
+      'a.css': '@trait a { color: red; }',
+      'b.css': "@import './a.css'; @trait b { @adopt a; }",
+      'c.css': "@import './a.css'; @import './b.css'; @trait c { @adopt a, b; }",
+    })
+    expect(css.match(/color: red/g)).toHaveLength(1)
   })
 })
 
@@ -347,6 +454,73 @@ describe('conflicts', () => {
   })
 })
 
+describe('@connect … marked', () => {
+  test('styles marked children instead of adopters', async () => {
+    let output = await expand(`
+      @trait groupable {}
+      .button { @adopt groupable; }
+      .group { @media print { @connect groupable marked { border-radius: 0; } } }
+    `)
+    expect(output).toEqual(
+      normalize(`
+        ${ORDER}
+        @layer connections {
+          .group > :where([data-trait~='groupable']) { @media print { border-radius: 0; } }
+        }
+      `),
+    )
+  })
+
+  test('stays in the file of the group', async () => {
+    let { css } = await build({
+      'app.css': "@reference './group.css'; .button { @adopt groupable; color: red; }",
+      'group.css': '@trait groupable {} .group { @connect groupable marked { top: 0; } }',
+    })
+    expect(css).not.toContain('data-trait')
+  })
+})
+
+describe('element styles outside of layers', () => {
+  const component = '@trait t {} .button { @adopt t; border-radius: 8px; background: teal; }'
+
+  test('warns when a component starts to lose against them', async () => {
+    let { warnings } = await build(
+      `button { border-radius: 0; background-color: #fff; } ${component}`,
+    )
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('`button` (app.css:1) is outside of any layer')
+    expect(warnings[0]).toContain('`.button`')
+    expect(warnings[0]).toContain('`border-radius`, `background-color`')
+    expect(warnings[0]).toContain('`@layer base`')
+  })
+
+  test('looks into imported files', async () => {
+    let files = { 'reset.css': '* { border-radius: 0; }' }
+    let warn = async (css: string) =>
+      (await build({ 'app.css': `${css} ${component}`, ...files })).warnings.length
+    expect(await warn("@import './reset.css';")).toBe(1)
+    expect(await warn("@import './reset.css' layer(base);")).toBe(0)
+  })
+
+  test.each([
+    ['it is in a layer', `@layer base { button { border-radius: 0; } } ${component}`],
+    ['the properties differ', `button { color: red; border: 0; } ${component}`],
+    ['the values are the same', `button { border-radius: 8px; } ${component}`],
+    ['the rule has a class', `.button--pill { border-radius: 99px; } ${component}`],
+    [
+      'the component is another element',
+      `button { top: 0; } @trait t {} a.x { @adopt t; top: 1px; }`,
+    ],
+    ['it styles the page', `body { background: red; } ${component}`],
+    [
+      'the component chose a layer',
+      `button { top: 0; } @trait t {} @layer x { .x { @adopt t; top: 1px; } }`,
+    ],
+  ])('stays quiet when %s', async (_, css) => {
+    expect((await build(css)).warnings).toEqual([])
+  })
+})
+
 describe('errors', () => {
   test.each([
     ['@trait a {} .b: hover { @adopt a; }', /app\.css:1:13: Invalid selector `\.b: hover`/],
@@ -359,7 +533,13 @@ describe('errors', () => {
     ['.a { @trait b { color: red; } }', /`@trait` cannot be nested/],
     ['@trait a { color: red; } @adopt a;', /`@adopt` must be used inside a style rule/],
     ['@trait a {} @connect a { color: red; }', /`@connect` must be used inside a style rule/],
-    ['@trait a {} @trait b { @adopt a; }', /`@adopt` cannot be used inside `@trait`/],
+    ['@trait a {} @trait b { @connect a {} }', /`@connect` cannot be used inside `@trait`/],
+    ['@trait a { @adopt nope; }', /Unknown trait `nope`/],
+    ['@trait a { @adopt a; } .x { @adopt a; }', /adopt each other: `a` → `a`/],
+    ['@trait a { @adopt b; } @trait b { @adopt a; }', /adopt each other: `a` → `b` → `a`/],
+    ['@trait a {} @trait b { @state s { @adopt a; } }', /cannot be used inside `@state`/],
+    ['@trait a { @state s {} } @trait b { @adopt a; } .x { @adopt b; }', /does not bind `s`/],
+    ['.a { @connect nope marked { color: red; } }', /Unknown trait `nope`/],
     ['@trait a {} @utility b { @adopt a; }', /`@adopt` cannot be used inside `@utility`/],
     [
       '@trait a {} @keyframes b { from { @adopt a; } }',

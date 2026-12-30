@@ -19,7 +19,18 @@ import {
   VALID_NAME,
   type Warn,
 } from './nodes.js'
-import { isRelative, isSpecific, resolveSelector, splitPseudoElement } from './selectors.js'
+import {
+  canMatchElement,
+  findSelectorError,
+  hasNesting,
+  isCompound,
+  isRelative,
+  isSpecific,
+  plainElement,
+  resolveSelector,
+  splitPseudoElement,
+} from './selectors.js'
+import { candidatesOf, type Utilities } from './utilities.js'
 
 type LayerName = 'traits' | 'connections' | 'states'
 
@@ -30,6 +41,21 @@ interface Trait {
   body: ChildNode[]
   /** Named `@slot`s and `@state`s. */
   parts: Map<string, AtRule>
+  /** Traits that everyone who adopts this one gets as well. */
+  nested: Nested[]
+  /** The definition as written, to recognize a file that is imported twice. */
+  text: string
+}
+
+/** An `@adopt` inside of a `@trait`. */
+interface Nested {
+  node: AtRule
+  /** What contains it, and has the last word about its own properties. */
+  container: Container
+  /** The slot it is in, if any. */
+  slot: string | null
+  /** Rules and at-rules between the trait or slot and the `@adopt`. */
+  path: (AtRule | Rule)[]
 }
 
 interface Condition {
@@ -45,7 +71,7 @@ interface Site {
   outer: Condition[]
   /** At-rules inside of the rule, e.g. `.card { @media … { @adopt … } }`. */
   inner: Condition[]
-  /** Properties the component sets right next to the at-rule. */
+  /** What the component sets right next to the at-rule, see `keyOf`. */
   own: Set<string>
   reference: boolean
 }
@@ -56,6 +82,16 @@ interface Adoption {
   bindings: Map<string, string>
 }
 
+interface Styles {
+  /** Nested rules and at-rules around the declaration. */
+  path: string
+  decl: Declaration
+  /** The utility it comes from. */
+  utility: string | null
+  /** All properties of that utility. */
+  related: string[]
+}
+
 /** Selectors that receive the same styles under the same conditions. */
 interface Target {
   selector: string
@@ -64,10 +100,36 @@ interface Target {
 
 const TRAIT_SYNTAX = /^(trait|adopt|connect)$/
 
-export function expandTraits(root: Root, { references, layers }: Loaded, warn: Warn) {
+/** Utilities that have a say in our warnings. */
+export function collectCandidates(roots: Root[]): Set<string> {
+  let candidates = new Set<string>()
+  for (let root of roots) {
+    root.walkAtRules('apply', (node) => {
+      let parents = ancestors(node)
+      let relevant = parents.some(
+        (parent) =>
+          (parent.type === 'atrule' && parent.name === 'trait') ||
+          (parent.type === 'rule' && (hasAdoption(parent) || styledElements(parent).length > 0)),
+      )
+      if (relevant) candidatesOf(node.params).forEach((name) => candidates.add(name))
+    })
+  }
+  return candidates
+}
+
+function hasAdoption(rule: Rule) {
+  return rule.nodes.some((node) => node.type === 'atrule' && TRAIT_SYNTAX.test(node.name))
+}
+
+export function expandTraits(
+  root: Root,
+  { references, layers, unlayered }: Loaded,
+  utilities: Utilities,
+  warn: Warn,
+) {
   let traits = new Map<string, Trait>()
   let adoptions: Adoption[] = []
-  let connections: { site: Site; trait: Trait }[] = []
+  let connections: { site: Site; trait: Trait; marked: boolean }[] = []
 
   // Definitions can come after their use, so collect all of them first.
   let uses: { node: AtRule; reference: boolean }[] = []
@@ -78,19 +140,22 @@ export function expandTraits(root: Root, { references, layers }: Loaded, warn: W
     })
   }
 
+  let sorted = sortTraits(traits)
+
   for (let { node, reference } of uses) {
-    let site = readSite(node, reference)
+    let site = readSite(node, reference, utilities)
     if (node.name === 'connect') {
-      connections.push({ site, trait: findTrait(node.params.trim(), node, traits) })
+      let [, name, marked] = node.params.trim().match(/^(.*?)(\s+marked)?$/s)!
+      connections.push({ site, trait: findTrait(name!, node, traits), marked: Boolean(marked) })
     } else {
-      adoptions.push(...readAdoptions(site, traits))
+      adoptions.push(...readAdoptions(site, traits, utilities))
     }
   }
 
   let output: Record<LayerName, ChildNode[]> = { traits: [], connections: [], states: [] }
-  let conflicts = new ConflictDetector(root)
+  let conflicts = new ConflictDetector(root, utilities, traits)
 
-  for (let trait of traits.values()) {
+  for (let trait of sorted) {
     let own = adoptions.filter((a) => a.trait === trait && !a.site.reference)
 
     let emit = (layer: LayerName, body: ChildNode[], targets: Target[], source?: Source) => {
@@ -113,14 +178,23 @@ export function expandTraits(root: Root, { references, layers }: Loaded, warn: W
         own.flatMap(({ site, bindings }) => {
           let binding = bindings.get(name)!
           if (binding === 'none') return []
-          return resolveBinding(binding, name, site).map((selector) => ({ selector, site }))
+          return resolveBinding(binding, part, site).map((selector) => ({ selector, site }))
         }),
         part.source,
       )
     }
   }
 
-  for (let { site, trait } of connections) {
+  for (let { site, trait, marked } of connections) {
+    if (marked) {
+      if (site.reference) continue
+      let selector = `[data-trait~='${trait.name}']`
+      let anywhere = { ...site, outer: [], inner: [] }
+      let targets = [{ selector, site: anywhere }]
+      output.connections.push(...buildRules(site.node.nodes ?? [], targets, site, site.node.source))
+      continue
+    }
+
     let targets = adoptions
       // A pair that lives entirely in a referenced file is part of that file's output.
       .filter((a) => a.trait === trait && !(site.reference && a.site.reference))
@@ -132,9 +206,11 @@ export function expandTraits(root: Root, { references, layers }: Loaded, warn: W
 
   // Component styles have to lose against connections and states, and can't as
   // long as they are outside of a layer.
-  for (let rule of new Set(
-    uses.map(({ node, reference }) => (reference ? null : outermost(node))),
-  )) {
+  let moved = new Set(uses.map(({ node, reference }) => (reference ? null : outermost(node))))
+  moved.delete(null)
+  warnAboutLayers([...references, ...unlayered, root], root, moved as Set<Rule>, utilities, warn)
+
+  for (let rule of moved) {
     if (!rule) continue
     let layer = postcss.atRule({ name: 'layer', params: 'components', source: rule.source })
     rule.replaceWith(layer)
@@ -161,7 +237,15 @@ function defineTrait(node: AtRule, traits: Map<string, Trait>) {
 
   assertTopLevel(node)
 
-  let trait: Trait = { name, node, body: [], parts: new Map() }
+  let trait: Trait = {
+    name,
+    node,
+    body: [],
+    parts: new Map(),
+    nested: [], // Formatting a node makes PostCSS remember its style for the whole file.
+    text: node.clone().toString(),
+  }
+  trait.nested = takeNested(node)
 
   for (let child of node.nodes ?? []) {
     if (child.type !== 'atrule' || (child.name !== 'slot' && child.name !== 'state')) {
@@ -185,9 +269,77 @@ function defineTrait(node: AtRule, traits: Map<string, Trait>) {
   let existing = traits.get(name)
   if (!existing) {
     traits.set(name, trait)
-  } else if (existing.node.toString() !== node.toString()) {
+  } else if (existing.text !== trait.text) {
     fail(node, `Trait \`${name}\` is defined more than once, with different styles.`)
   }
+}
+
+/** Read every `@adopt` in a definition, and remove it from there. */
+function takeNested(trait: AtRule): Nested[] {
+  let nested: Nested[] = []
+
+  trait.walkAtRules('adopt', (node) => {
+    let path = ancestors(node)
+    path = path.slice(path.indexOf(trait) + 1)
+
+    let part = path[0]
+    let slot: string | null = null
+    if (part?.type === 'atrule' && part.name === 'state') {
+      fail(
+        node,
+        '`@adopt` cannot be used inside `@state`. Its styles would not be in the states layer.',
+      )
+    }
+    if (part?.type === 'atrule' && part.name === 'slot') {
+      slot = part.params.trim()
+      path.shift()
+    }
+    nested.push({ node, container: node.parent as Container, slot, path })
+  })
+
+  for (let { node } of nested) {
+    let parent = node.parent as Container
+    // Keeps its place in the source for error messages, but not in the output.
+    node.remove()
+    while (parent !== trait && !parent.nodes?.length && (parent as AtRule).name !== 'slot') {
+      let next = parent.parent as Container
+      ;(parent as ChildNode).remove()
+      parent = next
+    }
+  }
+
+  return nested
+}
+
+function nestedNames({ node }: Nested): string[] {
+  return postcss.list.comma(node.params).filter(Boolean)
+}
+
+/** In order of definition, but a trait always comes after the ones it adopts. */
+function sortTraits(traits: Map<string, Trait>): Trait[] {
+  let sorted = new Set<Trait>()
+
+  let visit = (trait: Trait, stack: Trait[]) => {
+    if (sorted.has(trait)) return
+    for (let nested of trait.nested) {
+      for (let name of nestedNames(nested)) {
+        let next = findTrait(name, nested.node, traits)
+        let start = [...stack, trait].indexOf(next)
+        if (start !== -1) {
+          let cycle = [...stack, trait].slice(start).concat(next)
+          fail(
+            nested.node,
+            `Traits adopt each other: ${cycle.map((t) => `\`${t.name}\``).join(' → ')}.`,
+          )
+        }
+        visit(next, [...stack, trait])
+      }
+    }
+    sorted.add(trait)
+  }
+
+  for (let trait of traits.values()) visit(trait, [])
+  return [...sorted]
 }
 
 function findTrait(name: string, node: AtRule, traits: Map<string, Trait>): Trait {
@@ -208,7 +360,7 @@ function outermost(node: AtRule): Rule | null {
   return null
 }
 
-function readSite(node: AtRule, reference: boolean): Site {
+function readSite(node: AtRule, reference: boolean, utilities: Utilities): Site {
   let selectors: string[] | null = null
   let outer: Condition[] = []
   let inner: Condition[] = []
@@ -242,23 +394,25 @@ function readSite(node: AtRule, reference: boolean): Site {
 
   if (!selectors) fail(node, `\`@${node.name}\` must be used inside a style rule.`)
 
-  let own = new Set<string>()
-  for (let sibling of node.parent!.nodes) {
-    if (sibling.type === 'decl') own.add(sibling.prop)
-  }
+  let own = keysOf(node.parent!, utilities)
 
   return { node, selectors, outer, inner, own, reference }
 }
 
-function readAdoptions(site: Site, traits: Map<string, Trait>): Adoption[] {
-  let { node } = site
+/** All adoptions of an `@adopt`, including those by the traits it names. */
+function readAdoptions(
+  site: Site,
+  traits: Map<string, Trait>,
+  utilities: Utilities,
+  node = site.node,
+): Adoption[] {
   let names = postcss.list.comma(node.params).filter(Boolean)
   if (names.length === 0) fail(node, '`@adopt` needs a trait name.')
   if (node.nodes?.length && names.length > 1) {
     fail(node, '`@adopt` can only bind slots and states of one trait at a time.')
   }
 
-  return names.map((name) => {
+  return names.flatMap((name) => {
     let trait = findTrait(name, node, traits)
     let bindings = new Map<string, string>()
 
@@ -289,11 +443,35 @@ function readAdoptions(site: Site, traits: Map<string, Trait>): Adoption[] {
       fail(node, `\`@adopt ${name}\` binds slots or states, and can't be used inside \`@variant\`.`)
     }
 
-    return { site, trait, bindings }
+    let adoptions: Adoption[] = [{ site, trait, bindings }]
+
+    for (let nested of trait.nested) {
+      let { selectors } = site
+      let inner = [...site.inner]
+
+      if (nested.slot !== null) {
+        let binding = bindings.get(nested.slot)!
+        if (binding === 'none') continue
+        selectors = resolveBinding(binding, trait.parts.get(nested.slot)!, site)
+      }
+      for (let parent of nested.path) {
+        if (parent.type === 'rule') selectors = resolveSelector(parent.selector, selectors)
+        else inner.push({ name: parent.name, params: parent.params })
+      }
+
+      let own = keysOf(nested.container, utilities)
+      if (nested.slot === null && nested.path.length === 0) site.own.forEach((key) => own.add(key))
+
+      let inside = { ...site, node: nested.node, selectors, inner, own }
+      adoptions.push(...readAdoptions(inside, traits, utilities))
+    }
+
+    return adoptions
   })
 }
 
-function resolveBinding(binding: string, name: string, site: Site): string[] {
+function resolveBinding(binding: string, part: AtRule, site: Site): string[] {
+  let name = part.params.trim()
   return postcss.list.comma(binding).flatMap((selector) => {
     if (isRelative(selector)) selector = `& ${selector}`
 
@@ -302,6 +480,14 @@ function resolveBinding(binding: string, name: string, site: Site): string[] {
       fail(
         site.node,
         `\`${name}: ${selector}\` would match elements outside of \`${site.selectors.join(', ')}\`. Use \`${suggestion}\` instead.`,
+      )
+    }
+
+    if (part.name === 'state' && !hasNesting(selector)) {
+      let suggestion = isCompound(selector) ? `&${selector}` : '.theme-dark &'
+      fail(
+        site.node,
+        `\`${name}: ${selector}\` is not tied to \`${site.selectors.join(', ')}\`, and would match every \`${selector}\` on the page. A state needs \`&\` for the component, e.g. \`${suggestion}\`.`,
       )
     }
 
@@ -388,52 +574,172 @@ function insertLayerOrder(root: Root, existing: string[]) {
   else root.prepend(layer)
 }
 
+/** Elements that a rule outside of any layer styles by their tag alone. */
+function styledElements(rule: Rule): string[] {
+  let parents = ancestors(rule)
+  let applies = parents.every(
+    (parent) => parent.type === 'atrule' && /^(media|supports|container)$/.test(parent.name),
+  )
+  if (!applies || parents.some((parent) => isReference(parent as AtRule))) return []
+
+  return postcss.list.comma(rule.selector).flatMap((selector) => {
+    if (findSelectorError(selector)) return []
+    let element = plainElement(selector)
+    // A component is hardly ever the page itself.
+    return element && !['html', 'body'].includes(element) ? [element] : []
+  })
+}
+
+/**
+ * `.button` beats `button`, until it moves to a layer and `button` doesn't.
+ * Nothing in the output looks wrong then, so point it out.
+ */
+function warnAboutLayers(
+  roots: Root[],
+  root: Root,
+  moved: Set<Rule>,
+  utilities: Utilities,
+  warn: Warn,
+) {
+  if (moved.size === 0) return
+
+  let components = [...moved].map((rule) => ({
+    selectors: postcss.list.comma(rule.selector),
+    styles: flatten(rule.nodes, utilities).filter(({ path }) => path === ''),
+  }))
+
+  for (let source of roots) {
+    source.walkRules((rule) => {
+      let elements = styledElements(rule)
+      if (elements.length === 0) return
+      let styles = flatten(rule.nodes, utilities).filter(({ path }) => path === '')
+
+      let losers = new Set<string>()
+      let props = new Set<string>()
+      for (let component of components) {
+        let selectors = component.selectors.filter((selector) =>
+          elements.some((element) => canMatchElement(selector, element)),
+        )
+        if (selectors.length === 0) continue
+
+        for (let { decl } of styles) {
+          if (decl.prop.startsWith('--')) continue
+          if (!component.styles.some((own) => overlaps(own.decl, decl))) continue
+          props.add(decl.prop)
+          selectors.forEach((selector) => losers.add(selector))
+        }
+      }
+      if (losers.size === 0) return
+
+      let names = [...losers].map((selector) => `\`${selector}\``)
+      if (names.length > 3) names.splice(3, Infinity, `${names.length - 3} more`)
+      warn(
+        [
+          `\`${rule.selector}\`${location(rule, root)} is outside of any layer, and now beats`,
+          `${names.join(', ')} on the same element: ${[...props].map((p) => `\`${p}\``).join(', ')}.`,
+          'Rules with `@adopt` or `@connect` move to `@layer components`.',
+          `Put \`${rule.selector}\` in \`@layer base\`.`,
+        ].join(' '),
+        rule,
+      )
+    })
+  }
+}
+
+/** Whether two declarations set the same thing, or one is a shorthand of the other. */
+function overlaps(a: Declaration, b: Declaration) {
+  if (a.prop === b.prop) return !isSameValue(a, b)
+  let [short, long] = a.prop.length < b.prop.length ? [a.prop, b.prop] : [b.prop, a.prop]
+  if (short === 'border' && /radius|collapse|spacing/.test(long)) return false
+  return long.startsWith(`${short}-`)
+}
+
 /** Finds traits that set the same property on the same element. */
 class ConflictDetector {
-  private seen = new Map<string, { trait: Trait; decl: Declaration }>()
+  private seen = new Map<string, { trait: Trait; style: Styles }>()
   private found = new Map<
     string,
-    { a: Trait; b: Trait; first: Declaration; second: Declaration; selectors: Set<string> }
+    { a: Trait; b: Trait; first: Styles; second: Styles; selectors: Set<string> }
   >()
 
-  constructor(private root: Root) {}
+  constructor(
+    private root: Root,
+    private utilities: Utilities,
+    private traits: Map<string, Trait>,
+  ) {}
 
   add(layer: LayerName, trait: Trait, body: ChildNode[], targets: Target[]) {
-    let decls = flatten(body)
+    let styles = flatten(body, this.utilities)
 
     for (let { selector, site } of targets) {
-      for (let { path, decl } of decls) {
+      for (let style of styles) {
+        let { path, decl, utility } = style
+
+        let isInternal = this.utilities.internal.has(decl.prop)
+
         // The component has the last word, there is nothing to resolve.
-        if (layer === 'traits' && path === '' && site.own.has(decl.prop)) continue
+        if (layer === 'traits') {
+          if (site.own.has(keyOf(path, decl.prop))) continue
+          if (isInternal && style.related.some((prop) => site.own.has(keyOf(path, prop)))) continue
+        }
+
+        // `box-shadow: var(--tw-shadow), …` is the same for every shadow. The
+        // difference is in the variable, and that's a declaration as well.
+        if (utility && !isInternal && this.isDeferred(decl)) continue
 
         let key = JSON.stringify([layer, site.outer, site.inner, selector, path, decl.prop])
         let previous = this.seen.get(key)
 
-        if (previous && previous.trait !== trait && !isSameValue(previous.decl, decl)) {
-          let id = [previous.trait.name, trait.name, layer, path, decl.prop].join('\0')
-          let conflict = this.found.get(id) ?? {
-            a: previous.trait,
-            b: trait,
-            first: previous.decl,
-            second: decl,
-            selectors: new Set<string>(),
+        if (previous && previous.trait !== trait && !isSameValue(previous.style.decl, decl)) {
+          let first = previous.style
+          let important = Boolean(first.decl.important && !decl.important)
+
+          // A trait may change what it adopts.
+          if (important || !this.adopts(trait, previous.trait)) {
+            // One utility can set several properties, but it's a single conflict.
+            let topic = first.utility && utility ? `${first.utility} ${utility}` : decl.prop
+            let id = [previous.trait.name, trait.name, layer, path, topic].join('\0')
+            let conflict = this.found.get(id) ?? {
+              a: previous.trait,
+              b: trait,
+              first,
+              second: style,
+              selectors: new Set<string>(),
+            }
+            conflict.selectors.add(selector)
+            this.found.set(id, conflict)
           }
-          conflict.selectors.add(selector)
-          this.found.set(id, conflict)
         }
 
-        if (!previous || !previous.decl.important || decl.important) {
-          this.seen.set(key, { trait, decl })
+        if (!previous || !previous.style.decl.important || decl.important) {
+          this.seen.set(key, { trait, style })
         }
       }
     }
   }
 
+  private isDeferred({ value }: Declaration): boolean {
+    let variables = value.match(/(?<=var\()\s*--[\w-]+/g) ?? []
+    return variables.some((name) => this.utilities.internal.has(name.trim()))
+  }
+
+  private adopts(trait: Trait, other: Trait): boolean {
+    return trait.nested
+      .flatMap(nestedNames)
+      .some((name) => name === other.name || this.adopts(this.traits.get(name)!, other))
+  }
+
   report(warn: Warn) {
     for (let { a, b, first, second, selectors } of this.found.values()) {
-      let important = Boolean(first.important && !second.important)
-      let describe = (trait: Trait, decl: Declaration) =>
-        `\`${trait.name}\` sets \`${decl.prop}: ${decl.value}\`${this.location(decl)}`
+      let important = Boolean(first.decl.important && !second.decl.important)
+      let describe = (trait: Trait, { decl, utility }: Styles) =>
+        utility
+          ? `\`${trait.name}\` applies \`${utility}\`${location(trait.node, this.root)}`
+          : `\`${trait.name}\` sets \`${decl.prop}: ${decl.value}\`${location(decl, this.root)}`
+
+      let prop = first.decl.prop
+      if (this.utilities.internal.has(prop))
+        prop = first.related.find((p) => !p.startsWith('--')) ?? prop
 
       warn(
         [
@@ -442,32 +748,50 @@ class ConflictDetector {
           important
             ? `\`${a.name}\` wins because it is \`!important\`.`
             : `\`${b.name}\` wins because it is defined last.`,
-          `Set \`${first.prop}\` on the component to decide yourself.`,
+          `Set \`${prop}\` on the component to decide yourself.`,
         ].join(' '),
-        second,
+        second.utility ? b.node : second.decl,
       )
     }
   }
+}
 
-  private location(node: ChildNode) {
-    let file = node.source?.input.file
-    if (!file || !node.source?.start) return ''
-    let base = path.dirname(this.root.source?.input.file ?? file)
-    return ` (${path.relative(base, file)}:${node.source.start.line})`
-  }
+function location(node: ChildNode, root: Root) {
+  let file = node.source?.input.file
+  if (!file || !node.source?.start) return ''
+  let base = path.dirname(root.source?.input.file ?? file)
+  return ` (${path.relative(base, file)}:${node.source.start.line})`
 }
 
 function isSameValue(a: Declaration, b: Declaration) {
   return a.value === b.value && Boolean(a.important) === Boolean(b.important)
 }
 
-function flatten(nodes: ChildNode[], path = ''): { path: string; decl: Declaration }[] {
-  return nodes.flatMap((node) => {
-    if (node.type === 'decl') return [{ path, decl: node }]
-    if (node.type === 'rule') return flatten(node.nodes, `${path}{${node.selector}`)
-    if (node.type === 'atrule') {
-      return flatten(node.nodes ?? [], `${path}{@${node.name} ${node.params}`)
+function keyOf(path: string, prop: string) {
+  return `${path}\0${prop}`
+}
+
+function keysOf(container: Container, utilities: Utilities): Set<string> {
+  let styles = flatten(container.nodes ?? [], utilities)
+  return new Set(styles.map(({ path, decl }) => keyOf(path, decl.prop)))
+}
+
+/** All declarations, including those of the utilities in `@apply`. */
+function flatten(nodes: ChildNode[], utilities: Utilities, path = ''): Styles[] {
+  return nodes.flatMap((node): Styles[] => {
+    if (node.type === 'decl') return [{ path, decl: node, utility: null, related: [] }]
+    if (node.type === 'rule') return flatten(node.nodes, utilities, `${path}{${node.selector}`)
+    if (node.type !== 'atrule') return []
+    if (node.name !== 'apply') {
+      return flatten(node.nodes ?? [], utilities, `${path}{@${node.name} ${node.params}`)
     }
-    return []
+
+    return candidatesOf(node.params).flatMap((utility) => {
+      let styles = flatten(utilities.styles.get(utility) ?? [], utilities, path)
+      return styles.map((style) => {
+        let related = styles.filter((s) => s.path === style.path).map(({ decl }) => decl.prop)
+        return { ...style, utility, related }
+      })
+    })
   })
 }

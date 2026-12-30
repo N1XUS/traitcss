@@ -65,6 +65,44 @@ function isPlainCompound(selector: string): boolean {
   return !nodes.some((node) => node.type === 'combinator') && nodes[0]?.type !== 'tag'
 }
 
+/** Put `&` in place of the first class that is one of `names`. */
+export function nestUnderClass(
+  selector: string,
+  names: Set<string>,
+): { name: string; selector: string } | null {
+  let ast = parse(selector)
+  let name: string | null = null
+  ast.walkClasses((node) => {
+    if (name !== null || !names.has(node.value)) return
+    name = node.value
+    node.replaceWith(parser.nesting())
+  })
+  return name === null ? null : { name, selector: ast.toString().trim() }
+}
+
+/**
+ * The element that a selector without classes, ids, attributes or pseudos
+ * styles, e.g. `button` or `*`. A class always beats such a selector.
+ */
+export function plainElement(selector: string): string | null {
+  let nodes = parse(selector).first?.nodes ?? []
+  let plain = nodes.every((node) => ['tag', 'universal', 'combinator'].includes(node.type))
+  let last = nodes.at(-1)
+  return plain && last ? last.toString().trim().toLowerCase() : null
+}
+
+/** Whether an element with this tag could match, as far as the selector tells. */
+export function canMatchElement(selector: string, element: string): boolean {
+  let nodes = parse(selector).first?.nodes ?? []
+  let start = nodes.map((node) => node.type).lastIndexOf('combinator') + 1
+  let subject = nodes.slice(start)
+  if (subject.some((node) => parser.isPseudoElement(node))) return false
+  if (!subject.some((node) => node.type === 'class' || node.type === 'id')) return false
+
+  let tag = subject.find((node) => node.type === 'tag')
+  return element === '*' || !tag || tag.toString().trim().toLowerCase() === element
+}
+
 /** Whether a selector starts with a combinator, e.g. `> .title`. */
 export function isRelative(selector: string): boolean {
   return /^[>+~]/.test(selector)
@@ -80,6 +118,16 @@ export function isSpecific(selector: string): boolean {
     if (node.type === 'class' || node.type === 'id' || node.type === 'nesting') specific = true
   })
   return specific
+}
+
+/** Whether a selector mentions its component, as `&`. */
+export function hasNesting(selector: string): boolean {
+  return countNesting(selector) > 0
+}
+
+/** Whether a selector is about one element, without its ancestors or siblings. */
+export function isCompound(selector: string): boolean {
+  return !parse(selector).first?.nodes.some((node) => node.type === 'combinator')
 }
 
 /**

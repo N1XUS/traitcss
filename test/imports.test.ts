@@ -86,9 +86,9 @@ describe('@import', () => {
       'app.css': `@import './toggle.css';`,
       'toggle.css': `
         @trait t { @state off { opacity: 0; } }
-        .toggle { @adopt t { off: &:disabled, .toggle--off:not(:hover); } }`,
+        .toggle { @adopt t { off: &:disabled, &.toggle--off:not(:hover); } }`,
     })
-    expect(css).toContain(':where(.toggle:disabled, .toggle--off:not(:hover))')
+    expect(css).toContain(':where(.toggle:disabled, .toggle.toggle--off:not(:hover))')
   })
 
   test('still reports a missing semicolon everywhere else', async () => {

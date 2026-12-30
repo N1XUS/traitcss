@@ -9,6 +9,7 @@ import postcss, {
   type Source,
 } from 'postcss'
 import valueParser from 'postcss-value-parser'
+import { ancestors } from './nodes.js'
 import parse from './parser.js'
 
 /** Resolve a stylesheet import from a folder. Unresolved imports are left alone. */
@@ -36,6 +37,8 @@ export interface Loaded {
   references: Root[]
   /** Top-level cascade layers in order of first appearance. */
   layers: string[]
+  /** Imported files that Tailwind CSS will inline later, and outside of any layer. */
+  unlayered: Root[]
 }
 
 const SYNTAX = /^(trait|adopt|connect|spring|motion)$/
@@ -50,7 +53,7 @@ const resolver = EnhancedResolve.ResolverFactory.createResolver({
   preferRelative: true,
 })
 
-const defaultResolve: Resolve = async (id, base) => {
+export const defaultResolve: Resolve = async (id, base) => {
   return new Promise((resolve) => {
     resolver.resolve({}, base, id, {}, (error, result) => resolve(error ? null : result || null))
   })
@@ -159,13 +162,20 @@ export async function loadImports(
 
   if (!entry.syntax) {
     for (let sheet of references) inline(sheet)
-    return { syntax: false, references: references.map((sheet) => sheet.root), layers: [] }
+    return {
+      syntax: false,
+      references: references.map((sheet) => sheet.root),
+      layers: [],
+      unlayered: [],
+    }
   }
 
   if (cycles[0]) throw cycles[0].error('Circular `@import` detected.', { plugin: 'traitcss' })
 
   let layers = new Set<string>()
   for (let sheet of [...references, entry]) collectLayers(sheet, sheet.root, layers)
+
+  let unlayered = [...references, entry].flatMap(collectUnlayered)
 
   for (let sheet of [...references, entry]) inline(sheet)
   hoistExternalImports(root)
@@ -174,6 +184,7 @@ export async function loadImports(
     syntax: true,
     references: references.map((sheet) => sheet.root),
     layers: [...layers],
+    unlayered,
   }
 }
 
@@ -266,6 +277,15 @@ function collectLayers(sheet: Sheet, container: Container, layers: Set<string>) 
     } else if ('nodes' in node && node.nodes) {
       collectLayers(sheet, node, layers)
     }
+  })
+}
+
+function collectUnlayered(sheet: Sheet): Root[] {
+  return [...sheet.imports.values()].flatMap(({ node, sheet: child, layer, media }) => {
+    if (layer !== null || /(^|\s)reference(\s|$)/.test(media ?? '')) return []
+    if (ancestors(node).some((p) => p.type === 'atrule' && p.name === 'layer')) return []
+    // Files with our syntax become part of the root file.
+    return [...(child.syntax ? [] : [child.root]), ...collectUnlayered(child)]
   })
 }
 
