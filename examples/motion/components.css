@@ -1,0 +1,75 @@
+.button {
+  @adopt pressable;
+  @apply h-10 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white;
+}
+
+.dialog {
+  @adopt appearing;
+  @apply m-auto max-w-sm rounded-xl bg-white p-6 shadow-xl;
+}
+
+.sheet {
+  @adopt swipeable;
+  @apply mx-auto mt-auto mb-0 h-80 w-full max-w-lg rounded-t-2xl bg-white p-6 shadow-xl;
+}
+
+.dialog,
+.sheet {
+  &::backdrop {
+    @apply bg-black/40;
+    @motion {
+      enter: opacity-0;
+    }
+  }
+
+  &:not([open])::backdrop {
+    @apply opacity-0;
+  }
+}
+
+.menu {
+  @adopt appearing;
+  @apply m-auto rounded-lg border border-neutral-200 bg-white p-4 shadow-lg;
+}
+
+.track {
+  @apply w-80 max-w-full rounded-full bg-neutral-200 p-1;
+}
+
+.ball {
+  @apply size-8 rounded-full bg-neutral-900 transition-transform;
+  @motion {
+    interrupt: carry;
+  }
+
+  .track:hover & {
+    @apply translate-x-70;
+  }
+}
+
+.card {
+  @adopt gliding;
+  @apply w-36 cursor-pointer rounded-xl border border-neutral-200 bg-white p-4 text-left text-sm;
+
+  &[aria-expanded='true'] {
+    @apply w-75;
+
+    .card-more {
+      @apply block;
+    }
+  }
+}
+
+/* Their own `layout` keeps them from being stretched with the card. */
+.card-title {
+  @adopt gliding;
+  @apply block w-fit font-semibold;
+}
+
+.card-more {
+  @adopt gliding;
+  @apply mt-2 hidden w-60 text-neutral-600 duration-300;
+  @motion {
+    enter: opacity-0;
+  }
+}

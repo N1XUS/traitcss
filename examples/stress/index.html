@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trait CSS stress test</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body class="bg-neutral-100 text-neutral-900">
+    <main class="mx-auto grid max-w-3xl gap-4 p-4">
+      <h1 class="text-xl font-semibold">Trait CSS stress test</h1>
+      <p class="text-sm" id="status">Keep the screen on and Low Power Mode off.</p>
+      <div class="stage" id="stage"></div>
+      <button class="h-11 rounded-lg bg-neutral-900 font-medium text-white" id="start">
+        Start
+      </button>
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr>
+            <th>Test</th>
+            <th>fps</th>
+            <th>Slowest frame</th>
+            <th>Late frames</th>
+          </tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </main>
+    <script type="module" src="./stress.js"></script>
+  </body>
+</html>

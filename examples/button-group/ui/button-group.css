@@ -1,0 +1,8 @@
+/* Knows about the capability, not about any of the buttons. */
+.button-group {
+  @apply inline-flex items-center;
+
+  @connect groupable {
+    @apply -ml-px rounded-none first:ml-0 first:rounded-s-lg last:rounded-e-lg;
+  }
+}

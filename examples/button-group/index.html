@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trait CSS button group</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body class="bg-neutral-50 text-neutral-900">
+    <main class="mx-auto grid max-w-3xl gap-10 p-8">
+      <h1 class="text-2xl font-semibold">Trait CSS button group</h1>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Four components, one connection</h2>
+        <div class="button-group" id="group">
+          <button class="button" type="button">Button</button>
+          <button class="icon-button" type="button" aria-label="Add">+</button>
+          <button class="toggle-button" type="button" aria-pressed="true">Toggle</button>
+          <div class="split-button">
+            <button type="button">Split</button>
+            <button type="button" aria-label="More options">▾</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Outside of a group, each keeps its own corners</h2>
+        <div class="flex gap-3" id="alone">
+          <button class="button" type="button">Button</button>
+          <button class="toggle-button" type="button" aria-pressed="false" disabled>
+            Disabled
+          </button>
+        </div>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Limits: a label takes the first position</h2>
+        <div class="button-group" id="label">
+          <span class="px-3 text-sm">Align</span>
+          <button class="button" type="button">Left</button>
+          <button class="button" type="button">Right</button>
+        </div>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Limits: a nested group is no participant, its buttons are</h2>
+        <div class="button-group" id="nested">
+          <button class="button" type="button">Outer</button>
+          <div class="button-group">
+            <button class="button" type="button">Inner 1</button>
+            <button class="button" type="button">Inner 2</button>
+          </div>
+          <button class="button" type="button">Outer</button>
+        </div>
+      </section>
+
+      <section class="grid gap-4 sm:grid-cols-2">
+        <article class="card" id="card">
+          <header class="card__header">Card</header>
+          <div class="card__body">Adopts surface and sectioned.</div>
+        </article>
+        <div class="modal" id="modal">
+          <header class="modal__titlebar">Modal</header>
+          <div class="modal__content">Adopts surface, elevated and sectioned.</div>
+        </div>
+      </section>
+
+      <article class="card rounded-none" id="override">
+        <header class="card__header">Card with a <code>rounded-none</code> utility</header>
+        <div class="card__body">Utilities still have the last word.</div>
+      </article>
+    </main>
+  </body>
+</html>

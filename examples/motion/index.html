@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trait CSS motion</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body class="bg-neutral-50 text-neutral-900">
+    <main class="mx-auto grid max-w-3xl justify-items-start gap-10 p-8">
+      <h1 class="text-2xl font-semibold">Trait CSS motion</h1>
+
+      <section class="grid gap-3">
+        <h2 class="font-medium">Named springs, hover a track, leave it halfway</h2>
+        <p class="text-sm text-neutral-600">Tailwind default, snappy, bouncy</p>
+        <div class="track"><div class="ball"></div></div>
+        <div class="track"><div class="ball duration-snappy ease-snappy"></div></div>
+        <div class="track"><div class="ball duration-bouncy ease-bouncy"></div></div>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Dialog and popover share one trait</h2>
+        <div class="flex gap-3">
+          <button class="button" type="button" id="open">Open dialog</button>
+          <button class="button" type="button" popovertarget="menu">Open popover</button>
+        </div>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Sheet that can be swiped away</h2>
+        <button class="button" type="button" id="open-sheet">Open sheet</button>
+      </section>
+
+      <section class="grid justify-items-start gap-3">
+        <h2 class="font-medium">Elements glide when the layout changes, click a card</h2>
+        <button class="button" type="button" id="shuffle">Shuffle</button>
+        <div class="flex max-w-full flex-wrap items-start gap-3" id="cards">
+          <button class="card" type="button" aria-expanded="false">
+            <span class="card-title">Springs</span>
+            <span class="card-more">More about springs, once there is room for it.</span>
+          </button>
+          <button class="card" type="button" aria-expanded="false">
+            <span class="card-title">Dialogs</span>
+            <span class="card-more">More about dialogs, once there is room for it.</span>
+          </button>
+          <button class="card" type="button" aria-expanded="false">
+            <span class="card-title">Dragging</span>
+            <span class="card-more">More about dragging, once there is room for it.</span>
+          </button>
+          <button class="card" type="button" aria-expanded="false">
+            <span class="card-title">Layout</span>
+            <span class="card-more">More about layout, once there is room for it.</span>
+          </button>
+        </div>
+      </section>
+
+      <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+        <div class="mx-auto mb-4 h-1.5 w-12 rounded-full bg-neutral-300"></div>
+        <h2 class="font-semibold" id="sheet-title">Drag me down</h2>
+        <p class="mt-2 text-sm text-neutral-600">It keeps the speed of your finger.</p>
+        <button class="button mt-4" type="button" id="close-sheet">Close</button>
+      </dialog>
+
+      <dialog class="dialog" id="dialog" aria-labelledby="title">
+        <h2 class="font-semibold" id="title">Enter and exit are CSS</h2>
+        <p class="mt-2 text-sm text-neutral-600">With reduced motion it only fades.</p>
+        <form class="mt-4" method="dialog"><button class="button">Close</button></form>
+      </dialog>
+
+      <div class="menu" id="menu" popover>Click outside to close.</div>
+    </main>
+    <script type="module">
+      import { layout } from 'traitcss/motion'
+      let $ = (selector) => document.querySelector(selector)
+      $('#open').onclick = () => $('#dialog').showModal()
+      $('#open-sheet').onclick = () => $('#sheet').showModal()
+      $('#close-sheet').onclick = () => $('#sheet').close()
+      $('#sheet').addEventListener('motion-snap', ({ detail }) => {
+        if (detail.index === 1) $('#sheet').close()
+      })
+      $('#shuffle').onclick = () => {
+        let cards = [...$('#cards').children].sort(() => Math.random() - 0.5)
+        layout(() => $('#cards').append(...cards))
+      }
+      $('#cards').onclick = ({ target }) => {
+        let card = target.closest('.card')
+        if (!card) return
+        let isOpen = card.getAttribute('aria-expanded') === 'true'
+        layout(() => card.setAttribute('aria-expanded', !isOpen))
+      }
+    </script>
+  </body>
+</html>

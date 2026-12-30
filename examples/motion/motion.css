@@ -1,0 +1,40 @@
+@spring snappy {
+  duration: 300ms;
+  bounce: 0.2;
+}
+
+@spring bouncy {
+  duration: 500ms;
+  bounce: 0.5;
+}
+
+@trait pressable {
+  @apply duration-snappy ease-snappy transition-transform active:scale-90;
+  @motion {
+    interrupt: carry;
+  }
+}
+
+@trait appearing {
+  @apply duration-snappy ease-snappy;
+  @motion {
+    enter: opacity-0 translate-y-4 scale-95;
+    exit: opacity-0 scale-95;
+  }
+}
+
+@trait swipeable {
+  @apply duration-snappy ease-snappy;
+  @motion {
+    drag: y;
+    snap: 0 100%;
+    enter: translate-y-full;
+    exit: translate-y-full;
+  }
+}
+
+@trait gliding {
+  @motion {
+    layout: snappy;
+  }
+}

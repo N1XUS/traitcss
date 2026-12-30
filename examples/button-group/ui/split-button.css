@@ -1,0 +1,9 @@
+/* Added later, in its own file. button-group.css didn't change. */
+.split-button {
+  @adopt groupable;
+  @apply flex h-10 items-center divide-x divide-neutral-300 overflow-hidden rounded-lg border border-neutral-300 bg-white text-sm font-medium;
+}
+
+.split-button > button {
+  @apply h-full px-3;
+}

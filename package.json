@@ -1,0 +1,89 @@
+{
+  "name": "traitcss",
+  "version": "0.1.0",
+  "description": "Traits, slots, states, connections and motion for component CSS. Runs in front of Tailwind CSS.",
+  "keywords": [
+    "tailwindcss",
+    "css",
+    "traits",
+    "mixins",
+    "postcss-plugin",
+    "vite-plugin",
+    "spring",
+    "animation",
+    "motion",
+    "drag",
+    "layout-animation",
+    "flip"
+  ],
+  "license": "MIT",
+  "author": "Denys Severyn",
+  "homepage": "https://github.com/N1XUS/traitcss#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/N1XUS/traitcss.git"
+  },
+  "bugs": "https://github.com/N1XUS/traitcss/issues",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./motion": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./package.json": "./package.json",
+    "./parser": {
+      "types": "./dist/parser.d.ts",
+      "default": "./dist/parser.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "demo": "npm run build && vite examples/button-group",
+    "demo:motion": "npm run build && vite examples/motion",
+    "demo:stress": "npm run build && vite examples/stress"
+  },
+  "dependencies": {
+    "enhanced-resolve": "^5.27.3",
+    "postcss-selector-parser": "^7.2.1",
+    "postcss-value-parser": "^4.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "lightningcss": "^1.33.0",
+    "playwright-core": "^1.66.1",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "postcss": "^8.4.0",
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  }
+}

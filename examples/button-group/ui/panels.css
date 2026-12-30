@@ -1,0 +1,15 @@
+.card {
+  @adopt surface;
+  @adopt sectioned {
+    heading: .card__header;
+    content: .card__body;
+  }
+}
+
+.modal {
+  @adopt surface, elevated;
+  @adopt sectioned {
+    heading: .modal__titlebar;
+    content: .modal__content;
+  }
+}

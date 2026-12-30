@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trait CSS drag test</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body class="fixed inset-0 overflow-hidden bg-neutral-100 text-neutral-900 select-none">
+    <div class="grid gap-2 p-4">
+      <h1 class="text-xl font-semibold">Trait CSS drag test</h1>
+      <p class="min-h-10 text-sm" id="status">Keep the screen on and Low Power Mode off.</p>
+      <div class="h-2 overflow-hidden rounded-full bg-neutral-300">
+        <div class="h-full origin-left scale-x-0 bg-emerald-500" id="progress"></div>
+      </div>
+      <button class="h-11 rounded-lg bg-neutral-900 font-medium text-white" id="start">
+        Start
+      </button>
+      <pre class="text-xs" id="results"></pre>
+    </div>
+    <div id="stage"></div>
+    <script type="module" src="./drag.js"></script>
+  </body>
+</html>

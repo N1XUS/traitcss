@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import './ui/traits.css';
+@import './ui/button-group.css';
+@import './ui/buttons.css';
+@import './ui/split-button.css';
+@import './ui/panels.css';
