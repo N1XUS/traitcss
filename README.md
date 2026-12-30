@@ -157,6 +157,34 @@ Two things are still hard in component CSS:
 }
 ```
 
+Every component in its own CSS file, or in CSS modules? Then say it in the HTML, and no file has to know another:
+
+```html
+<div class="button-group">
+  <button class="button" data-trait="groupable">Save</button>
+  <button class="split-button" data-trait="groupable">More</button>
+</div>
+```
+
+```css
+/* button-group.css, with `marked` */
+.button-group {
+  @connect groupable marked {
+    @apply rounded-none first:rounded-s-lg last:rounded-e-lg;
+  }
+}
+```
+
+```css
+/* Generated: no list at all. */
+@layer connections {
+  .button-group > :where([data-trait~='groupable']) {
+    border-radius: 0;
+    /* … */
+  }
+}
+```
+
 **2. Good motion means leaving CSS.** An interrupted CSS transition loses its speed, and CSS can't follow a finger or animate a new layout. The usual way out is a JavaScript library, with the animation far from the styles it belongs to. Here it's one line in the same rule, and a trait can share it like any other style.
 
 ## What you get
@@ -287,7 +315,7 @@ Read more: [which rule wins](./docs/traits.md#precedence), [how the animation en
 
 - you need timelines, scroll effects, or shared element transitions between pages.
 - you style everything with utilities in HTML and are happy with it.
-- you need an API that never changes. This is version 0.1.
+- you need an API that never changes. This is version 0.2.
 
 ## Browsers
 
